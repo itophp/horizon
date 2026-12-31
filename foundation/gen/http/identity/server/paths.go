@@ -34,6 +34,11 @@ func CompleteFederationIdentityPath() string {
 	return "/api/auth/federation/complete"
 }
 
+// CompleteFederationSecondFactorIdentityPath returns the URL path to the identity service complete_federation_second_factor HTTP endpoint.
+func CompleteFederationSecondFactorIdentityPath() string {
+	return "/api/auth/federation/second-factor"
+}
+
 // TemporaryAccessIdentityPath returns the URL path to the identity service temporary_access HTTP endpoint.
 func TemporaryAccessIdentityPath() string {
 	return "/api/admin/temporary-access"

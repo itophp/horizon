@@ -50,6 +50,7 @@ type Service struct {
 	tenantProvisioning              tenantProvisioning
 	mfaSecrets                      SecretProtector
 	oidcProviders                   map[string]*oidcProvider
+	managedLogins                   map[string]ManagedLoginProvider
 	samlProviders                   map[string]*samlProvider
 }
 

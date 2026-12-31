@@ -59,6 +59,10 @@ func entities() []c.Entity {
 	}
 	policy := entity(policyEntity, "attendance_policies", "Versioned working time policy with an effective employee or organization scope.", pay, biz("effectiveDate", c.TypeDate), biz("scopeKey", c.TypeString), biz("disabled", c.TypeBoolean), details("config"))
 	result = append(result, policy)
+	localRule := entity(checkinRuleEntity, "attendance_checkin_rules", "Local check-in configuration and current revision.", revision)
+	localRevision := entity(checkinRevisionEntity, "attendance_checkin_rule_revisions", "Complete local check-in configuration and roster at one revision.", ref("ruleId"), revision, sys("schemaVersion", c.TypeInteger), details("config"))
+	localRevision.Relations = append(localRevision.Relations, c.Relation{Name: "rule", Kind: "one", Target: checkinRuleEntity, Via: "rule_id", Required: true})
+	result = append(result, localRule, localRevision)
 	employeeRecord := func(name, table, desc string, attrs ...c.Attribute) c.Entity {
 		v := entity(name, table, desc, append([]c.Attribute{ref("employeeId")}, attrs...)...)
 		v.Relations = append(v.Relations, c.Relation{Name: "employee", Kind: "one", Target: "hr_employee", Via: "employee_id", Required: true})

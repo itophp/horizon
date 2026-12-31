@@ -198,7 +198,7 @@ func (q *Queries) IAMLinkExternalIdentity(ctx context.Context, arg IAMLinkExtern
 }
 
 const iAMListExternalIdentities = `-- name: IAMListExternalIdentities :many
-SELECT id, provider_id, linked_at, revoked_at FROM iam_external_identities WHERE login_account_id = $1 ORDER BY linked_at
+SELECT id, provider_id, linked_at, revoked_at FROM iam_external_identities WHERE login_account_id = $1 AND provider_id NOT LIKE 'managed:%' ORDER BY linked_at
 `
 
 type IAMListExternalIdentitiesRow struct {
@@ -233,12 +233,34 @@ func (q *Queries) IAMListExternalIdentities(ctx context.Context, loginAccountID 
 	return items, nil
 }
 
+const iAMLockDirectoryLogin = `-- name: IAMLockDirectoryLogin :one
+SELECT login.id FROM iam_active_account_subjects member
+JOIN iam_login_accounts login ON login.id = member.login_account_id
+WHERE member.tenant_id = $1 AND member.account_id = $2
+    AND login.realm = $3
+FOR UPDATE OF login
+`
+
+type IAMLockDirectoryLoginParams struct {
+	TenantID  string
+	AccountID int64
+	Realm     string
+}
+
+func (q *Queries) IAMLockDirectoryLogin(ctx context.Context, arg IAMLockDirectoryLoginParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, iAMLockDirectoryLogin, arg.TenantID, arg.AccountID, arg.Realm)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const iAMRemovePasswordForExternalLogin = `-- name: IAMRemovePasswordForExternalLogin :one
 DELETE FROM iam_password_credentials credential
 WHERE credential.login_account_id = $1
 AND EXISTS (
     SELECT 1 FROM iam_sessions session JOIN iam_external_identities external ON external.id = session.external_identity_id
     WHERE session.token_hash = $2 AND session.csrf_token = $3
+       AND external.provider_id NOT LIKE 'managed:%'
        AND session.created_at > clock_timestamp() - interval '5 minutes'
        AND session.expires_at > clock_timestamp() AND external.revoked_at IS NULL
        AND external.login_account_id = credential.login_account_id
@@ -345,6 +367,7 @@ func (q *Queries) IAMStartSAMLCompletion(ctx context.Context, arg IAMStartSAMLCo
 const iAMUnlinkExternalIdentity = `-- name: IAMUnlinkExternalIdentity :one
 UPDATE iam_external_identities SET revoked_at = now()
 WHERE iam_external_identities.id = $1 AND iam_external_identities.login_account_id = $2 AND revoked_at IS NULL
+AND provider_id NOT LIKE 'managed:%'
 AND EXISTS (SELECT 1 FROM iam_password_credentials credential WHERE credential.login_account_id = $2)
 RETURNING id
 `

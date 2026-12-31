@@ -46,6 +46,7 @@ import type {
   CapabilityResult,
   ChatRequestBody,
   CompleteFederationRequestBody,
+  CompleteFederationSecondFactorRequestBody,
   CompletePasswordResetRequestBody,
   CompleteRegistrationRequestBody,
   CompleteSamlRequestBody,
@@ -4907,6 +4908,175 @@ export const useIdentitySamlCallback = <
 > => {
   return useMutation(
     getIdentitySamlCallbackMutationOptions(options),
+    queryClient,
+  );
+};
+
+export type identityCompleteFederationSecondFactorResponse200 = {
+  data: FederationCompleteResult;
+  status: 200;
+};
+
+export type identityCompleteFederationSecondFactorResponse401 = {
+  data: IAMProblem;
+  status: 401;
+};
+
+export type identityCompleteFederationSecondFactorResponse429 = {
+  data: IAMProblem;
+  status: 429;
+};
+
+export type identityCompleteFederationSecondFactorResponse500 = {
+  data: IAMProblem;
+  status: 500;
+};
+
+export type identityCompleteFederationSecondFactorResponse503 = {
+  data: IAMProblem;
+  status: 503;
+};
+
+export type identityCompleteFederationSecondFactorResponseSuccess =
+  identityCompleteFederationSecondFactorResponse200 & {
+    headers: Headers;
+  };
+export type identityCompleteFederationSecondFactorResponseError = (
+  | identityCompleteFederationSecondFactorResponse401
+  | identityCompleteFederationSecondFactorResponse429
+  | identityCompleteFederationSecondFactorResponse500
+  | identityCompleteFederationSecondFactorResponse503
+) & {
+  headers: Headers;
+};
+
+export type identityCompleteFederationSecondFactorResponse =
+  | identityCompleteFederationSecondFactorResponseSuccess
+  | identityCompleteFederationSecondFactorResponseError;
+
+export const getIdentityCompleteFederationSecondFactorUrl = () => {
+  return `/api/auth/federation/second-factor`;
+};
+
+/**
+ * Complete a browser-bound external sign-in challenge using a TOTP or recovery code.
+ * @summary complete_federation_second_factor identity
+ */
+export const identityCompleteFederationSecondFactor = async (
+  completeFederationSecondFactorRequestBody: CompleteFederationSecondFactorRequestBody,
+  options?: Parameters<typeof request>[1],
+): Promise<identityCompleteFederationSecondFactorResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return request<identityCompleteFederationSecondFactorResponse>(
+    getIdentityCompleteFederationSecondFactorUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(completeFederationSecondFactorRequestBody),
+    },
+  );
+};
+
+export const getIdentityCompleteFederationSecondFactorMutationKey = () =>
+  ["identityCompleteFederationSecondFactor"] as const;
+
+export const getIdentityCompleteFederationSecondFactorMutationOptions = <
+  TError = IAMProblem,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof identityCompleteFederationSecondFactor>>,
+    TError,
+    IdentityCompleteFederationSecondFactorMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof request>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof identityCompleteFederationSecondFactor>>,
+  TError,
+  IdentityCompleteFederationSecondFactorMutationVariables,
+  TContext
+> => {
+  const mutationKey = getIdentityCompleteFederationSecondFactorMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof identityCompleteFederationSecondFactor>>,
+    IdentityCompleteFederationSecondFactorMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return identityCompleteFederationSecondFactor(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type IdentityCompleteFederationSecondFactorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof identityCompleteFederationSecondFactor>>
+>;
+export type IdentityCompleteFederationSecondFactorMutationBody =
+  CompleteFederationSecondFactorRequestBody;
+export type IdentityCompleteFederationSecondFactorMutationError = IAMProblem;
+export type IdentityCompleteFederationSecondFactorMutationVariables = {
+  data: CompleteFederationSecondFactorRequestBody;
+};
+
+/**
+ * @summary complete_federation_second_factor identity
+ */
+export const useIdentityCompleteFederationSecondFactor = <
+  TError = IAMProblem,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof identityCompleteFederationSecondFactor>>,
+      TError,
+      IdentityCompleteFederationSecondFactorMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof request>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof identityCompleteFederationSecondFactor>>,
+  TError,
+  IdentityCompleteFederationSecondFactorMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getIdentityCompleteFederationSecondFactorMutationOptions(options),
     queryClient,
   );
 };

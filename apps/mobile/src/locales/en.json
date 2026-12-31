@@ -1,5 +1,14 @@
 {
   "home": "Home",
+  "wecomLogin": {
+    "signIn": "Sign in with WeCom",
+    "pending": "Verifying your WeCom identity…",
+    "outside": "Open this app in the WeCom Workbench or use your account and password.",
+    "unavailable": "WeCom sign-in is unavailable. Ask an administrator to check the app configuration.",
+    "denied": "Sign-in failed. Try again or ask an administrator to check your WeCom link and account status.",
+    "retry": "Authorize again",
+    "back": "Back to account sign-in"
+  },
   "me": "Me",
   "profile": "Profile",
   "mainNav": "Main navigation",

@@ -148,6 +148,9 @@ func (p Plugin) importRoster(ctx context.Context, tx pgx.Tx, in c.Input) (c.Outp
 		if errors.Is(err, pgx.ErrNoRows) {
 			return c.Output{}, c.Invalid("hrReference", fmt.Sprintf("rows[%d].values.departmentId", index), "")
 		}
+		if numberOccupied(err) {
+			return c.Output{}, c.Problem("conflict")
+		}
 		if err != nil {
 			return c.Output{}, err
 		}

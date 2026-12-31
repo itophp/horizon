@@ -1,4 +1,5 @@
 {
+  "legacyHrm": "旧 HRM 接入",
   "heading": "考勤",
   "rules": "考勤规则",
   "rowCount": "共 {{count}} 条记录",

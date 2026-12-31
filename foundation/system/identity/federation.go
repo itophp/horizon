@@ -14,6 +14,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/oauth2"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/audit"
@@ -129,6 +130,13 @@ func (s *Service) FederationProviders(context.Context) ([]*genidentity.Federatio
 func federationCookieName(state string) string { return "horizon_oidc_" + tokenHash(state)[:16] }
 
 func (s *Service) StartFederation(ctx context.Context, payload *genidentity.StartFederationPayload) (*genidentity.FederationStartResult, error) {
+	if id, managed := strings.CutPrefix(payload.ProviderID, managedPrefix); managed {
+		provider := s.managedLogins[id]
+		if provider == nil {
+			return nil, invalid("providerUnavailable", "providerId", "")
+		}
+		return s.startManagedLogin(ctx, provider, payload)
+	}
 	if provider := s.samlProviders[payload.ProviderID]; provider != nil {
 		return s.startSAML(ctx, provider, payload.Purpose)
 	}
@@ -180,6 +188,18 @@ func (s *Service) CompleteFederation(ctx context.Context, payload *genidentity.C
 	if err != nil {
 		return nil, problem("unauthenticated")
 	}
+	if id, managed := strings.CutPrefix(flow.ProviderID, managedPrefix); managed {
+		provider := s.managedLogins[id]
+		tenant := InteractiveTenant(ctx)
+		if provider == nil || flow.Purpose != "login" || flow.NonceHash != tokenHash(tenant) {
+			return nil, problem("unauthenticated")
+		}
+		subject, err := provider.Exchange(ctx, tenant, flow.Issuer, payload.Code)
+		if err != nil || subject == "" {
+			return nil, problem("unauthenticated")
+		}
+		return s.externalLogin(ctx, flow.ProviderID, flow.Issuer, subject, nil, nil, "")
+	}
 	provider := s.oidcProviders[flow.ProviderID]
 	if provider == nil || flow.Issuer != provider.config.Issuer {
 		return nil, problem("unauthenticated")
@@ -225,23 +245,38 @@ func (s *Service) completeExternalIdentity(ctx context.Context, providerID, issu
 		}
 		return &genidentity.FederationCompleteResult{LinkProof: &proof}, nil
 	}
-	return s.externalLogin(ctx, providerID, issuer, subject, mfa, recovery)
+	return s.externalLogin(ctx, providerID, issuer, subject, mfa, recovery, "")
 }
 
-func (s *Service) externalLogin(ctx context.Context, provider, issuer, subject string, mfa, recovery *string) (*genidentity.FederationCompleteResult, error) {
+func (s *Service) externalLogin(ctx context.Context, provider, issuer, subject string, mfa, recovery *string, factorBinding string) (*genidentity.FederationCompleteResult, error) {
 	namespace, err := applicationAuthentication(ctx)
 	if err != nil {
 		return nil, err
 	}
-	loginID, err := s.repo.q.IAMFindUnscopedExternalLogin(ctx, dbgen.IAMFindUnscopedExternalLoginParams{
-		ProviderID: provider, Issuer: issuer, Subject: subject, Realm: namespace,
-	})
+	tx, err := s.repo.pool.Begin(ctx)
+	if err != nil {
+		return nil, safe(err)
+	}
+	defer tx.Rollback(ctx)
+	queries := dbgen.New(tx)
+	var loginID pgtype.UUID
+	id, managed := strings.CutPrefix(provider, managedPrefix)
+	if managed {
+		loginID, err = s.directoryLogin(ctx, tx, id, issuer, subject, namespace, factorBinding)
+	} else {
+		loginID, err = queries.IAMFindUnscopedExternalLogin(ctx, dbgen.IAMFindUnscopedExternalLoginParams{
+			ProviderID: provider, Issuer: issuer, Subject: subject, Realm: namespace,
+		})
+		if err == nil {
+			_, err = queries.IAMLockActiveLogin(ctx, loginID)
+		}
+	}
 	if err != nil {
 		return nil, problem("unauthenticated")
 	}
 	policy := DefaultSecurityPolicy()
 	throttleKey := tokenHash("external:" + loginID.String())
-	throttle, err := s.repo.q.IAMLoginThrottle(ctx, throttleKey)
+	throttle, err := queries.IAMLoginThrottle(ctx, throttleKey)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, safe(err)
 	}
@@ -256,14 +291,14 @@ func (s *Service) externalLogin(ctx context.Context, provider, issuer, subject s
 	if err != nil {
 		return nil, safe(err)
 	}
-	tx, err := s.repo.pool.Begin(ctx)
-	if err != nil {
-		return nil, safe(err)
-	}
-	defer tx.Rollback(ctx)
-	queries := dbgen.New(tx)
-	if _, err = queries.IAMLockActiveLogin(ctx, loginID); err != nil {
-		return nil, problem("unauthenticated")
+	if managed && mfa == nil && recovery == nil {
+		factor, err := queries.IAMReadTOTP(ctx, loginID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, safe(err)
+		}
+		if err == nil && factor.ActivatedAt.Valid {
+			return s.managedChallenge(ctx, tx, provider, issuer, subject, loginID.String())
+		}
 	}
 	valid, err := s.verifySecondFactor(ctx, queries, loginID, mfa, recovery)
 	if err != nil {
@@ -285,6 +320,15 @@ func (s *Service) externalLogin(ctx context.Context, provider, issuer, subject s
 		return nil, safe(err)
 	}
 	device, _ := ctx.Value(deviceLabelKey{}).(string)
+	if managed {
+		// Keep session provenance only after authentication. Never transfer an
+		// existing external identity to a different login account.
+		if _, err = queries.IAMLinkExternalIdentity(ctx, dbgen.IAMLinkExternalIdentityParams{
+			LoginAccountID: loginID, ProviderID: provider, Issuer: issuer, Subject: subject,
+		}); err != nil {
+			return nil, problem("unauthenticated")
+		}
+	}
 	if _, err = queries.IAMCreateUnscopedExternalSession(ctx, dbgen.IAMCreateUnscopedExternalSessionParams{
 		LoginID: loginID, SessionHash: tokenHash(secret), CsrfToken: csrf, DeviceLabel: device,
 		ProviderID: provider, Issuer: issuer, Subject: subject,

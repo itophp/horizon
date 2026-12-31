@@ -144,7 +144,7 @@ func (p Plugin) recordArrival(ctx context.Context, tx pgx.Tx, in c.Input) (c.Out
 		return c.Output{}, err
 	}
 	id, err := hrdb.New(tx).ConfirmEmployee(ctx, hrdb.ConfirmEmployeeParams{TenantID: r.tenant, OnboardingID: r.id, EmployeeNo: str(r.profile, "employeeNo"), ActualDate: day, ConfirmedBy: r.actor})
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) || numberOccupied(err) {
 		return c.Output{}, c.Invalid("hrDuplicateEmployee", "profile.employeeNo", "")
 	}
 	if err != nil {

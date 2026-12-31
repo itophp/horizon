@@ -75,6 +75,7 @@ func (w *hireContacts) CreateMember(_ context.Context, m port.NewMember) error {
 
 type hireFixture struct {
 	*projectHarness
+	hrVersion                              string
 	hrDept, production, manager, hrManager int64
 	writer                                 *hireContacts
 	remote                                 *journeyProvider
@@ -82,6 +83,11 @@ type hireFixture struct {
 }
 
 func newHire(t *testing.T, configure ...func(*hr.Plugin)) *hireFixture {
+	t.Helper()
+	return newHireAtVersion(t, hr.RuntimeApplication().Version, configure...)
+}
+
+func newHireAtVersion(t *testing.T, hrVersion string, configure ...func(*hr.Plugin)) *hireFixture {
 	t.Helper()
 	h := newProjectHarness(t)
 	a := createMembershipTestDepartment(t, h, h.root, "HR", "hr")
@@ -161,11 +167,11 @@ func newHire(t *testing.T, configure ...func(*hr.Plugin)) *hireFixture {
 	})
 	h.seq = seq
 	enableWeCom(t, h)
-	for _, app := range []struct{ name, version string }{{"approval", "1.7.3"}, {"hr", hr.RuntimeApplication().Version}} {
+	for _, app := range []struct{ name, version string }{{"approval", "1.7.3"}, {"hr", hrVersion}} {
 		h.ok(t, h.root, "application.runtime.installation.install", hrObj{"pluginId": "builtin:" + app.name, "version": app.version})
 		h.ok(t, h.root, "application.runtime.installation.enable", hrObj{"pluginId": "builtin:" + app.name, "revision": 1})
 	}
-	return &hireFixture{h, a.ID, b.ID, hiring.id, manager.id, writer, remote, worker}
+	return &hireFixture{h, hrVersion, a.ID, b.ID, hiring.id, manager.id, writer, remote, worker}
 }
 func (f *hireFixture) run(t *testing.T, name string, input hrObj) hrObj {
 	t.Helper()
@@ -531,7 +537,7 @@ func (f *hireFixture) foreignHR(t *testing.T) projectActor {
 		t.Fatal(err)
 	}
 	foreign := projectActor{id: foreignAccount.ID, ctx: identity.WithPrincipal(t.Context(), principal)}
-	f.ok(t, foreign, "application.runtime.installation.install", hrObj{"pluginId": "builtin:hr", "version": hr.RuntimeApplication().Version})
+	f.ok(t, foreign, "application.runtime.installation.install", hrObj{"pluginId": "builtin:hr", "version": f.hrVersion})
 	f.ok(t, foreign, "application.runtime.installation.enable", hrObj{"pluginId": "builtin:hr", "revision": 1})
 	return foreign
 }
@@ -562,34 +568,39 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	chats := make(chan string, 4)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var call struct {
-			Messages []struct{ Role, Content string }
-			Tools    []any
+			Messages []struct {
+				Role    string
+				Content json.RawMessage
+			}
+			Tools []any
 		}
-		if json.NewDecoder(r.Body).Decode(&call) != nil || len(call.Messages) != 2 || len(call.Tools) != 0 {
+		if json.NewDecoder(r.Body).Decode(&call) != nil || len(call.Messages) != 2 || call.Messages[1].Role != "user" || len(call.Tools) != 0 {
 			t.Error("unexpected model request")
 			http.Error(w, "request", 400)
 			return
 		}
-		body := call.Messages[1].Content
-		chats <- body
+		var body string
 		reply := `{"items":[{"group":"education","values":{"school":"Example College"},"lines":[1]}]}`
-		if strings.Contains(body, "Example Candidate") {
+		if json.Unmarshal(call.Messages[1].Content, &body) != nil {
+			body = string(call.Messages[1].Content)
+			reply = pdfResumeReply(body)
+		} else if strings.Contains(body, "Example Candidate") {
 			reply = `{"items":[{"group":"personal","values":{"name":"Example Candidate"},"lines":[1]},{"group":"education","values":{"school":"Example College"},"lines":[2]}]}`
-		}
-		if strings.Contains(body, "educationCount") {
+		} else if strings.Contains(body, "educationCount") {
 			reply = `{"summary":"Check planned assignment","reminders":["Review optional items"]}`
 		}
+		chats <- body
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(hrObj{"id": "test", "choices": []hrObj{{"index": 0, "finish_reason": "stop", "message": hrObj{"role": "assistant", "content": reply}}}}); err != nil {
 			t.Error(err)
 		}
 	}))
 	defer server.Close()
-	changes := aiConfigChanges(t, hrObj{"assistant.enabled": true, "agent.enabled": true, "aiModels.deepseek.baseUrl": server.URL + "/v1", "aiModels.deepseek.token": "synthetic-local-model"})
+	changes := aiConfigChanges(t, hrObj{"assistant.enabled": true, "agent.enabled": true, "aiModels.deepseek.type": "multimodal", "aiModels.deepseek.baseUrl": server.URL + "/v1", "aiModels.deepseek.token": "synthetic-local-model"})
 	f.run(t, "ai.config.save", decodePayload[hrObj](t, hrObj{"baseRevision": 0, "changes": changes}))
 	published := f.run(t, "application.runtime.resolve", hrObj{"applicationId": "hr"})
 	ref := &c.RuntimeReference{ApplicationID: "hr", PageID: "hr.dossier", ApplicationVersion: published["applicationVersion"].(string), DefinitionDigest: published["definitionDigest"].(string), MetadataVersion: published["metadataVersion"].(string), InstallationRevision: int64(published["installationRevision"].(float64)), CatalogRevision: int64(published["catalogRevision"].(float64))}
-	invoke := func(name string, input hrObj) hrObj {
+	invoke := func(t *testing.T, name string, input hrObj) hrObj {
 		t.Helper()
 		result, err := f.gw.Invoke(f.root.ctx, gateway.Request{Name: name, Version: "1.0.0", Origin: c.OriginHumanUI, Runtime: ref, Input: input})
 		if err != nil || result.Status != c.StatusSucceeded {
@@ -605,7 +616,7 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	if _, err := f.call(t, f.root, "hr.resume.extract", input); err == nil || len(chats) != 0 {
 		t.Fatal("accepted model execution with no runtime reference")
 	}
-	extracted := invoke("hr.resume.extract", input)
+	extracted := invoke(t, "hr.resume.extract", input)
 	if len(extracted["items"].([]any)) != 1 || len(chats) != 1 {
 		t.Fatal("missing suggestions")
 	}
@@ -613,7 +624,7 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	if strings.Contains(body, "Example Candidate") || strings.Contains(body, "13800000000") || !strings.Contains(body, "Example College") {
 		t.Fatal("request did not use the selected, masked excerpt")
 	}
-	summary := invoke("hr.onboarding.review", hrObj{"id": file["id"], "revision": file["revision"], "locale": "en"})
+	summary := invoke(t, "hr.onboarding.review", hrObj{"id": file["id"], "revision": file["revision"], "locale": "en"})
 	if summary["summary"] != "Check planned assignment" || len(chats) != 1 {
 		t.Fatal("no review")
 	}
@@ -626,8 +637,7 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 		t.Fatal("automatic save without review")
 	}
 
-	// A new hire has no dossier or file ID. Only the selected file is sent
-	// to this transient action, and the model must never see its contacts.
+	// A new hire has no dossier or file ID. DOCX contacts stay local.
 	const recognize = "hr.resume.recognize"
 	upload := hrObj{"name": "private.docx", "content": encoded}
 	result, err := f.call(t, f.root, recognize, upload)
@@ -650,7 +660,7 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	if len(chats) != 0 {
 		t.Fatal("unauthorized recognition contacted the model")
 	}
-	counts := func() [3]int {
+	counts := func(t *testing.T) [3]int {
 		t.Helper()
 		var n [3]int
 		if err := f.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM hr_onboardings), (SELECT count(*) FROM hr_documents), (SELECT count(*) FROM gov_files)`).Scan(&n[0], &n[1], &n[2]); err != nil {
@@ -658,8 +668,8 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 		}
 		return n
 	}
-	before := counts()
-	suggestions := invoke(recognize, upload)
+	before := counts(t)
+	suggestions := invoke(t, recognize, upload)
 	if len(chats) != 1 || len(suggestions["items"].([]any)) != 2 || suggestions["contacts"].(hrObj)["mobile"] != "13800000000" {
 		t.Fatal("missing automatic suggestions or local contact")
 	}
@@ -667,7 +677,7 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	if strings.Contains(body, "13800000000") || strings.Contains(body, "private.docx") || !strings.Contains(body, "Example Candidate") || !strings.Contains(body, "Example College") {
 		t.Fatal("unexpected automatic recognition evidence")
 	}
-	if counts() != before {
+	if counts(t) != before {
 		t.Fatal("recognition created a dossier or file before HR submitted the form")
 	}
 	profile := hrObj{"name": "Reviewed name", "mobile": suggestions["contacts"].(hrObj)["mobile"], "departmentId": f.production}
@@ -681,7 +691,7 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 		{"profile": hrObj{"name": "No department"}, "resume": upload},
 		{"profile": profile, "resume": hrObj{"name": "invalid.docx", "content": "bad-base64"}, "supplementToken": token},
 	} {
-		if _, err := f.call(t, f.root, "hr.onboarding.create", bad); err == nil || counts() != before {
+		if _, err := f.call(t, f.root, "hr.onboarding.create", bad); err == nil || counts(t) != before {
 			t.Fatal("incomplete or invalid upload left a record")
 		}
 	}
@@ -691,7 +701,7 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 			t.Fatalf("create with resume: %v %+v", err, result)
 		}
 	}
-	if after := counts(); after != [3]int{before[0] + 1, before[1] + 1, before[2] + 1} || f.writer.creates != 0 {
+	if after := counts(t); after != [3]int{before[0] + 1, before[1] + 1, before[2] + 1} || f.writer.creates != 0 {
 		t.Fatalf("unexpected intake side effects: %v -> %v", before, after)
 	}
 	receipt := decodePayload[hrObj](t, result.Data)
@@ -719,9 +729,12 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 		t.Fatal("supplement was not visible to HR or created an account prematurely")
 	}
 	ref.PageID = "hr.dossier"
-	invoke("hr.onboarding.review", hrObj{"id": receipt["id"], "revision": item["revision"], "locale": "zh-CN"})
+	invoke(t, "hr.onboarding.review", hrObj{"id": receipt["id"], "revision": item["revision"], "locale": "zh-CN"})
 	body = <-chats
 	if !strings.Contains(body, "missing") || strings.Contains(body, "Example address") || strings.Contains(body, "Reviewed name") || strings.Contains(body, "13800000000") {
 		t.Fatal("review must report omissions without sending employee details")
 	}
+	t.Run("PDF", func(t *testing.T) {
+		f.verifyPDFResume(t, ref, chats, invoke, counts)
+	})
 }

@@ -764,6 +764,161 @@ func DecodeCompleteFederationResponse(decoder func(*http.Response) goahttp.Decod
 	}
 }
 
+// BuildCompleteFederationSecondFactorRequest instantiates a HTTP request
+// object with method and path set to call the "identity" service
+// "complete_federation_second_factor" endpoint
+func (c *Client) BuildCompleteFederationSecondFactorRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CompleteFederationSecondFactorIdentityPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("identity", "complete_federation_second_factor", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeCompleteFederationSecondFactorRequest returns an encoder for requests
+// sent to the identity complete_federation_second_factor server.
+func EncodeCompleteFederationSecondFactorRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*identity.CompleteFederationSecondFactorPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("identity", "complete_federation_second_factor", "*identity.CompleteFederationSecondFactorPayload", v)
+		}
+		{
+			head := p.Cookie
+			req.Header.Set("Cookie", head)
+		}
+		body := NewCompleteFederationSecondFactorRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("identity", "complete_federation_second_factor", err)
+		}
+		return nil
+	}
+}
+
+// DecodeCompleteFederationSecondFactorResponse returns a decoder for responses
+// returned by the identity complete_federation_second_factor endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeCompleteFederationSecondFactorResponse may return the following errors:
+//   - "unauthenticated" (type *identity.IAMProblem): http.StatusUnauthorized
+//   - "rate_limited" (type *identity.IAMProblem): http.StatusTooManyRequests
+//   - "unavailable" (type *identity.IAMProblem): http.StatusServiceUnavailable
+//   - "internal" (type *identity.IAMProblem): http.StatusInternalServerError
+//   - error: internal error
+func DecodeCompleteFederationSecondFactorResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("identity", "complete_federation_second_factor", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("identity", "complete_federation_second_factor", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body CompleteFederationSecondFactorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("identity", "complete_federation_second_factor", err)
+			}
+			err = ValidateCompleteFederationSecondFactorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("identity", "complete_federation_second_factor", err)
+			}
+			var (
+				cookie *string
+			)
+			cookieRaw := resp.Header.Get("Set-Cookie")
+			if cookieRaw != "" {
+				cookie = &cookieRaw
+			}
+			res := NewCompleteFederationSecondFactorFederationCompleteResultOK(&body, cookie)
+			return res, nil
+		case http.StatusUnauthorized:
+			var (
+				body CompleteFederationSecondFactorUnauthenticatedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("identity", "complete_federation_second_factor", err)
+			}
+			err = ValidateCompleteFederationSecondFactorUnauthenticatedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("identity", "complete_federation_second_factor", err)
+			}
+			return nil, NewCompleteFederationSecondFactorUnauthenticated(&body)
+		case http.StatusTooManyRequests:
+			var (
+				body CompleteFederationSecondFactorRateLimitedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("identity", "complete_federation_second_factor", err)
+			}
+			err = ValidateCompleteFederationSecondFactorRateLimitedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("identity", "complete_federation_second_factor", err)
+			}
+			return nil, NewCompleteFederationSecondFactorRateLimited(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body CompleteFederationSecondFactorUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("identity", "complete_federation_second_factor", err)
+			}
+			err = ValidateCompleteFederationSecondFactorUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("identity", "complete_federation_second_factor", err)
+			}
+			return nil, NewCompleteFederationSecondFactorUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body CompleteFederationSecondFactorInternalResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("identity", "complete_federation_second_factor", err)
+			}
+			err = ValidateCompleteFederationSecondFactorInternalResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("identity", "complete_federation_second_factor", err)
+			}
+			return nil, NewCompleteFederationSecondFactorInternal(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("identity", "complete_federation_second_factor", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("identity", "complete_federation_second_factor", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildTemporaryAccessRequest instantiates a HTTP request object with method
 // and path set to call the "identity" service "temporary_access" endpoint
 func (c *Client) BuildTemporaryAccessRequest(ctx context.Context, v any) (*http.Request, error) {

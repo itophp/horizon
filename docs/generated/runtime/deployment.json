@@ -563,7 +563,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:hr",
     "version": "1.4.0",
-    "digest": "4697096d2f29839a09e01601ef4775fa64bbe0f119a2818885b5f801c5c3d80c",
+    "digest": "d6795ea330e9663b91225124946701d03df147d0f3f494d26e66a108497839e1",
     "applications": [
       "hr"
     ],
@@ -577,7 +577,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:hr",
     "version": "1.4.1",
-    "digest": "5be110643df2922be1f8071bec99da31ab71593e9d746f016de85f373d14e906",
+    "digest": "52260dbc34aa8ece1be9c8fcfdfe291815224b1d67738d1bac61a9546dd4a2ef",
     "applications": [
       "hr"
     ],
@@ -591,7 +591,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:hr",
     "version": "1.4.2",
-    "digest": "bcd8b7f5263b48382b05a3efa35c1fc41296586f0b63102f7efebd9e79d05f22",
+    "digest": "d0bb0331a9ca7c995001a8c5e1bf6a169635470c532d8afeeaa55032113aa8d2",
     "applications": [
       "hr"
     ],
@@ -605,7 +605,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:hr",
     "version": "1.4.3",
-    "digest": "2edaeae31450ae4671b996c5e1a64d49876ee30dd9b8478f28f5101783587363",
+    "digest": "957dd8ce636d9523660bcd8c339797fe0938516455a951fb1dc1da5d6a35113e",
     "applications": [
       "hr"
     ],
@@ -619,7 +619,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:hr",
     "version": "1.5.0",
-    "digest": "8faf5239293f51d9d2b7673f850408bd2a99ac55370f563e6e21417ec456e4e9",
+    "digest": "71797ecf1e4cbe41249401f0fe734069a848c94e541d7a083129bdde5cb9c19a",
     "applications": [
       "hr"
     ],
@@ -633,7 +633,35 @@
     "dependencyVersions": [],
     "pluginId": "builtin:hr",
     "version": "1.6.0",
-    "digest": "1feeb217f010fbc683c2b15ee669fe6cd94863607849f409f491c3ee04217de8",
+    "digest": "f2797e4d88fa4deddd489f9a2121715ace256b678d3ed10f82f8c49edfcc6b8b",
+    "applications": [
+      "hr"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "hr": "hr:heading"
+    }
+  },
+  {
+    "dependencyVersions": [],
+    "pluginId": "builtin:hr",
+    "version": "1.6.1",
+    "digest": "0bf9c51e927831b6b8728b1745e2cae91658a38ac1c5652eacac2b68391465fe",
+    "applications": [
+      "hr"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "hr": "hr:heading"
+    }
+  },
+  {
+    "dependencyVersions": [],
+    "pluginId": "builtin:hr",
+    "version": "1.7.0",
+    "digest": "9c1a5e530d4ac7ab8051143b0e915aec481e28e4a6495c3fcc27bf52cf1924f4",
     "applications": [
       "hr"
     ],
@@ -702,6 +730,60 @@
     "pluginId": "builtin:attendance",
     "version": "1.1.0",
     "digest": "d33de57481c351e781b79d9e5acb4850180dd19285f2da25986bd0646aa8abd3",
+    "applications": [
+      "attendance"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "attendance": "attendance:heading"
+    }
+  },
+  {
+    "dependencyVersions": [
+      {
+        "id": "builtin:hr",
+        "version": "1.7.0"
+      },
+      {
+        "id": "builtin:approval",
+        "version": "1.7.3"
+      },
+      {
+        "id": "builtin:wecom",
+        "version": "1.1.0"
+      }
+    ],
+    "pluginId": "builtin:attendance",
+    "version": "1.2.0",
+    "digest": "4661ef9d9872cbb121af6a514d504e75d6fc4fd99a60ac2ea69addb2c0849721",
+    "applications": [
+      "attendance"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "attendance": "attendance:heading"
+    }
+  },
+  {
+    "dependencyVersions": [
+      {
+        "id": "builtin:hr",
+        "version": "1.7.0"
+      },
+      {
+        "id": "builtin:approval",
+        "version": "1.7.3"
+      },
+      {
+        "id": "builtin:wecom",
+        "version": "1.1.0"
+      }
+    ],
+    "pluginId": "builtin:attendance",
+    "version": "1.2.1",
+    "digest": "e41855eeda9e95bf9b187b65502d5458ff848396b5adadb2c51603df8adfee12",
     "applications": [
       "attendance"
     ],
@@ -785,6 +867,20 @@
     "base": true,
     "labelKeys": {
       "knowledge": "knowledge:title"
+    }
+  },
+  {
+    "dependencyVersions": [],
+    "pluginId": "builtin:legacyhrm",
+    "version": "1.0.0",
+    "digest": "9009619824398cb58efea3a1c6bf33ac9e3c1c1c9caff9580b28cee783288090",
+    "applications": [
+      "legacyhrm"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "legacyhrm": "attendance:legacyHrm"
     }
   },
   {

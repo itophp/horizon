@@ -84,6 +84,168 @@ function mount(path: string) {
   );
 }
 const key = { id: "example-hire", revision: 8 };
+
+const workerPermissions = [
+  "list",
+  "create",
+  "get",
+  "update",
+  "end",
+  "export",
+].map((action) => "hr.temporaryWorker." + action);
+const worker = {
+  id: "8",
+  revision: 1,
+  employeeNo: "L0001",
+  name: "李明",
+  startDate: "2025-03-01",
+  endDate: "",
+  status: "active",
+};
+it("exports the filtered temporary worker register using the server workbook", async () => {
+  const user = userEvent.setup();
+  api.permissions = workerPermissions;
+  const filters = [{ key: "company", condition: "contains", value: "Plant" }];
+  api.read.mockResolvedValue({
+    items: [worker],
+    page: 1,
+    pageSize: 20,
+    total: 1,
+  });
+  api.execute.mockResolvedValue({
+    status: "succeeded",
+    data: { content: "UEs=", count: 1 },
+  });
+  mount(
+    "/hr/temporary-workers?" +
+      new URLSearchParams({ "filters.roster": JSON.stringify(filters) }),
+  );
+  await screen.findByText(worker.employeeNo);
+  await user.click(
+    await screen.findByRole("button", { name: "导出临时工档案" }),
+  );
+  await waitFor(() =>
+    expect(api.download).toHaveBeenCalledWith(
+      "temporary-workers.xlsx",
+      new Uint8Array([80, 75]),
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ),
+  );
+  expect(api.execute.mock.calls[0][0]).toBe("hr.temporaryWorker.export");
+  expect(api.execute.mock.calls[0][2]).toEqual({ view: "all", filters });
+  await user.click(screen.getByRole("tab", { name: "离职" }));
+  await waitFor(() =>
+    expect(
+      api.read.mock.calls.some(
+        ([name, args]) =>
+          name === "hr.temporaryWorker.list" && args.view === "departed",
+      ),
+    ).toBe(true),
+  );
+});
+it("creates a temporary worker without a login or optional fields", async () => {
+  const user = userEvent.setup();
+  api.permissions = [
+    ...workerPermissions,
+    "hr.directory.options",
+    "hr.job.options",
+  ];
+  api.read.mockImplementation(async (name: string) =>
+    name === "hr.temporaryWorker.list"
+      ? { items: [], page: 1, pageSize: 20, total: 0 }
+      : { items: [] },
+  );
+  api.execute.mockResolvedValue({
+    status: "succeeded",
+    data: { id: "1", revision: 1 },
+  });
+  mount("/hr/temporary-workers/create");
+  await user.type(await screen.findByLabelText(/工号/), "L0034");
+  await user.type(screen.getByLabelText(/姓名/), "李明");
+  fireEvent.change(screen.getByLabelText(/入职日期/), {
+    target: { value: "2025-03-01" },
+  });
+  await user.click(screen.getByRole("button", { name: /保存|提交|创建/ }));
+  await waitFor(() => expect(api.execute).toHaveBeenCalled());
+  expect(api.execute.mock.calls[0][0]).toBe("hr.temporaryWorker.create");
+  expect(api.execute.mock.calls[0][2]).toMatchObject({
+    employeeNo: "L0034",
+    startDate: "2025-03-01",
+    profile: { name: "李明" },
+  });
+});
+it.each(["update", "end"])(
+  "saves the temporary worker %s form at the loaded revision",
+  async (op) => {
+    const user = userEvent.setup();
+    api.permissions = [
+      ...workerPermissions,
+      "hr.directory.options",
+      "hr.job.options",
+    ];
+    api.read.mockImplementation(async (name: string) =>
+      name === "hr.temporaryWorker.get"
+        ? {
+            id: worker.id,
+            employeeNo: worker.employeeNo,
+            name: worker.name,
+            startDate: worker.startDate,
+            endDate: worker.endDate,
+            revision: 1,
+            phone: "0010",
+            idNumber: "0099",
+          }
+        : name === "hr.temporaryWorker.list"
+          ? { items: [], page: 1, pageSize: 20, total: 0 }
+          : { items: [] },
+    );
+    api.execute.mockResolvedValue({
+      status: "succeeded",
+      data: { id: "8", revision: 2 },
+    });
+    mount("/hr/temporary-workers/" + op + "/8");
+    expect(await screen.findByDisplayValue(worker.employeeNo)).toBeDisabled();
+    const end = screen.getByLabelText(/用工结束日期/);
+    if (op === "end")
+      fireEvent.change(end, { target: { value: "2025-04-02" } });
+    else {
+      await user.clear(screen.getByLabelText(/姓名/));
+      await user.type(screen.getByLabelText(/姓名/), "王华");
+    }
+    await user.click(screen.getByRole("button", { name: /保存|提交/ }));
+    await waitFor(() => expect(api.execute).toHaveBeenCalled());
+    expect(api.execute.mock.calls[0][0]).toBe("hr.temporaryWorker." + op);
+    expect(api.execute.mock.calls[0][2]).toMatchObject({
+      id: "8",
+      revision: 1,
+      ...(op === "end"
+        ? { endDate: "2025-04-02" }
+        : { profile: { name: "王华", phone: "0010", idNumber: "0099" } }),
+    });
+  },
+);
+it("hides temporary worker mutations and downloads from a list-only principal", async () => {
+  api.permissions = ["hr.temporaryWorker.list"];
+  api.read.mockResolvedValue({
+    items: [worker],
+    page: 1,
+    pageSize: 20,
+    total: 1,
+  });
+  mount("/hr/temporary-workers");
+  await screen.findByText(worker.employeeNo);
+  for (const label of [
+    "录入临时工",
+    "导出临时工档案",
+    "编辑档案",
+    "登记离职",
+    "查看档案",
+  ]) {
+    expect(
+      screen.queryByRole("button", { name: label }),
+    ).not.toBeInTheDocument();
+  }
+});
 const row = {
   caseNo: key.id,
   name: "张某",
@@ -92,6 +254,7 @@ const row = {
   job: "操作员",
   arrivalDate: "2026-12-12",
   status: "confirmed",
+  supplement: "none",
   provision: "pending",
   employeeNo: "EMP-1",
   actualDate: "2026-12-12",
@@ -143,6 +306,7 @@ it("renders the generated HR workspace and opens a scoped account task without a
   );
   mount("/hr");
   expect(await screen.findByText(row.name)).toBeVisible();
+  expect(screen.getByPlaceholderText(i18n.t("hr:search"))).toBeVisible();
   expect(await screen.findByText("今日应到")).toBeVisible();
   expect(screen.queryByText("查看档案")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "入职建档与开通" }));
@@ -163,6 +327,100 @@ it("renders the generated HR workspace and opens a scoped account task without a
   ).toEqual({ id: key.id });
   expect(api.execute).not.toHaveBeenCalled();
 });
+it("cancels a draft from the workspace without reading a private dossier and refreshes the list", async () => {
+  const user = userEvent.setup();
+  api.permissions = ["hr.onboarding.list", "hr.onboarding.cancel"];
+  let cancelled = false;
+  api.read.mockImplementation(async (name: string) => {
+    if (name === "application.runtime.tableColumns.read")
+      return selfServiceColumns;
+    if (name !== "hr.onboarding.list") throw new Error(name);
+    return {
+      ...list,
+      items: [
+        {
+          ...row,
+          status: cancelled ? "cancelled" : "draft",
+          revision: key.revision,
+        },
+      ],
+      draft: cancelled ? 0 : 1,
+    };
+  });
+  api.execute.mockImplementation(async () => {
+    cancelled = true;
+    return {
+      status: "succeeded",
+      data: { ...key, revision: key.revision + 1 },
+    };
+  });
+  mount("/hr");
+  const target = await screen.findByRole("row", { name: new RegExp(row.name) });
+  await user.click(
+    within(target).getByRole("button", {
+      name: i18n.t("admin:fields.actions"),
+    }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "取消入职" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(row.name)).toBeVisible();
+  const reason = dialog.getByRole("textbox", { name: "原因" });
+  const submit = dialog.getByRole("button", { name: "取消入职" });
+  await user.type(reason, "   ");
+  await user.click(submit);
+  expect(await dialog.findByRole("alert")).toBeVisible();
+  expect(api.execute).not.toHaveBeenCalled();
+  await user.type(reason, "本人放弃入职 ");
+  await user.click(submit);
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(api.execute).toHaveBeenCalledTimes(1);
+  expect(api.execute.mock.calls[0].slice(0, 4)).toEqual([
+    "hr.onboarding.cancel",
+    "1.0.0",
+    { ...key, reason: "本人放弃入职" },
+    expect.any(String),
+  ]);
+  expect(
+    await screen.findByRole("row", { name: /张某.*已取消/ }),
+  ).toBeVisible();
+  expect(api.read.mock.calls.map(([name]) => name)).not.toContain(
+    "hr.onboarding.get",
+  );
+});
+
+it.each([
+  ["draft", false],
+  ["confirmed", true],
+  ["cancelled", true],
+] as const)(
+  "hides cancellation for status %s with cancel permission %s",
+  async (status, allowed) => {
+    const user = userEvent.setup();
+    api.permissions = ["hr.onboarding.list", "hr.onboarding.get"];
+    if (allowed) api.permissions.push("hr.onboarding.cancel");
+    api.read.mockResolvedValue({
+      ...list,
+      items: [{ ...row, revision: key.revision, status }],
+    });
+    mount("/hr");
+    const target = await screen.findByRole("row", {
+      name: new RegExp(row.name),
+    });
+    await user.click(
+      within(target).getByRole("button", {
+        name: i18n.t("admin:fields.actions"),
+      }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: "查看档案" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("menuitem", { name: "取消入职" }),
+    ).not.toBeInTheDocument();
+  },
+);
 it("recognizes a resume before creating an onboarding record and shows its supplement QR code", async () => {
   const user = userEvent.setup();
   api.permissions = [
@@ -180,6 +438,16 @@ it("recognizes a resume before creating an onboarding record and shows its suppl
       { key: "personal", fields: ["name", "mobile"] },
       { key: "appointment", fields: ["departmentId", "job"] },
       { key: "education", multiple: true, fields: ["school"] },
+      {
+        key: "experience",
+        multiple: true,
+        fields: ["employer", "responsibility"],
+      },
+      {
+        key: "projects",
+        multiple: true,
+        fields: ["start", "end", "projectName", "role", "description"],
+      },
     ],
     materials: ["resume"],
     approvalFields: ["name", "departmentId", "job"],
@@ -193,6 +461,12 @@ it("recognizes a resume before creating an onboarding record and shows its suppl
   });
   const candidate = { name: "陈晓岚", mobile: "13800000021" };
   const education = { school: "示例大学" };
+  const job = { employer: "示例工厂", responsibility: "编制工艺\n跟进试产" };
+  const project = {
+    projectName: "产线升级",
+    role: "工艺工程师",
+    description: "设计工装\n调试设备",
+  };
   api.execute.mockImplementation(async (name: string) => {
     if (name === "hr.resume.recognize")
       return {
@@ -203,11 +477,26 @@ it("recognizes a resume before creating an onboarding record and shows its suppl
               group: "personal",
               values: { name: candidate.name },
               evidence: candidate.name,
+              page: 1,
             },
             {
               group: "education",
               values: education,
               evidence: education.school,
+              page: 2,
+            },
+            {
+              group: "experience",
+              values: job,
+              evidence: job.employer + "\n" + job.responsibility,
+              page: 2,
+              endPage: 3,
+            },
+            {
+              group: "projects",
+              values: project,
+              evidence: Object.values(project).join("\n"),
+              page: 2,
             },
           ],
           contacts: { mobile: candidate.mobile },
@@ -236,10 +525,16 @@ it("recognizes a resume before creating an onboarding record and shows its suppl
   const actions = () =>
     api.execute.mock.calls.filter(([name]) => name !== "hr.directory.options");
   expect(actions()).toHaveLength(0);
+  expect(dialog.getByText(/PDF 每页都会转成图片/)).toBeVisible();
   await user.upload(dialog.getByLabelText("上传简历"), file);
   const nameField = await dialog.findByDisplayValue(candidate.name);
   expect(nameField).toBeVisible();
   expect(dialog.getByDisplayValue(candidate.mobile)).toBeVisible();
+  await user.click(dialog.getByRole("button", { name: "查看识别依据" }));
+  expect(
+    await dialog.findByText(/第 2 页 · AI 识别文字 示例大学/),
+  ).toBeVisible();
+  expect(dialog.getByText(/第 2–3 页 · AI 识别文字 示例工厂/)).toBeVisible();
   expect(actions().map(([name, , input]) => [name, input])).toEqual([
     ["hr.resume.recognize", resume],
   ]);
@@ -247,6 +542,13 @@ it("recognizes a resume before creating an onboarding record and shows its suppl
   expect(create).toBeDisabled();
   await user.clear(nameField);
   await user.type(nameField, "陈晓蓝");
+  await user.click(dialog.getByRole("tab", { name: "学历与履历" }));
+  expect(dialog.getByLabelText("主要职责")).toHaveValue(job.responsibility);
+  expect(dialog.queryByText("工作经历 · 第 2 条")).not.toBeInTheDocument();
+  expect(dialog.getByLabelText("项目名称")).toHaveValue(project.projectName);
+  expect(dialog.getByLabelText("项目描述")).toHaveValue(project.description);
+  await user.clear(dialog.getByLabelText("项目角色"));
+  await user.type(dialog.getByLabelText("项目角色"), "负责人");
   await user.click(dialog.getByRole("combobox", { name: "入职部门" }));
   await user.click(await screen.findByRole("option", { name: "制造部 · D18" }));
   expect(actions()).toHaveLength(1);
@@ -264,6 +566,8 @@ it("recognizes a resume before creating an onboarding record and shows its suppl
       mobile: candidate.mobile,
       departmentId: 18,
       education: [education],
+      experience: [job],
+      projects: [{ ...project, role: "负责人" }],
     },
     resume,
     supplementToken: expect.stringMatching(/^[0-9a-f]{64}$/),

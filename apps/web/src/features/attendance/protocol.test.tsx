@@ -14,6 +14,7 @@ import { it, beforeEach, expect, vi } from "vitest";
 import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 import { ProtocolPage } from "@/features/application-runtime/protocol/protocol-page";
 import { i18n, changeLanguage } from "@/i18n";
+import { blankGroup, newRule } from "./rules/model";
 
 const api = vi.hoisted(() => ({
   read: vi.fn(),
@@ -42,7 +43,7 @@ const apps = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
 ) as RuntimeApplicationV2[];
 const current = apps.find(
-  (item) => item.id === "attendance" && item.version === "1.1.0",
+  (item) => item.id === "attendance" && item.version === "1.2.1",
 )!.protocol!;
 
 function mount(
@@ -173,13 +174,283 @@ it("uses only the current three menus and excludes legacy application and manual
     "/attendance",
     "/attendance/workbench",
     "/attendance/settings",
+    "/attendance/settings/checkin/:id/revisions",
+    "/attendance/settings/checkin/new",
+    "/attendance/settings/checkin/:id/edit",
+    "/attendance/settings/checkin/:id/view",
+    "/attendance/settings/checkin/:id/revisions/:revision",
   ]);
-  expect(current.navigation?.map((item) => item.pageId)).toEqual(
-    current.pages.map((item) => item.id),
-  );
+  expect(current.navigation?.map((item) => item.pageId)).toEqual([
+    "attendance.self",
+    "attendance.workbench",
+    "attendance.settings",
+  ]);
   expect(JSON.stringify(current)).not.toMatch(
-    /attendance\.(request|device|coverage)\.|(hourly|monthly)\.confirm|previewId/,
+    /attendance\.(request|device|coverage)\.|attendance\.policy\.(list|save|disable)|(hourly|monthly)\.confirm|previewId/,
   );
+});
+
+const rulesPath = "/attendance/settings/checkin";
+const ruleGrants = [
+  "attendance.settings.open",
+  "attendance.policy.people",
+  "attendance.policy.departments",
+  ...["list", "save", "get", "revisions", "references", "members"].map(
+    (k) => "attendance.checkinRule." + k,
+  ),
+];
+const selected = { id: 44, name: "Mira · E0044" };
+const morningRule = {
+  id: 6,
+  name: "Morning",
+  grouptype: 1,
+  revision: 3,
+  scopeName: "1 / 0",
+  timeSummary: "09:00–17:00",
+  updatedAt: "2026-12-01T09:00:00Z",
+};
+function localRuleData(name: string) {
+  if (name === "attendance.checkinRule.list")
+    return { ...page, items: [morningRule] };
+  if (name === "attendance.checkinRule.revisions")
+    return {
+      ...page,
+      items: [
+        { revision: 3, author: "Robin", updatedAt: "2026-12-01T09:00:00Z" },
+      ],
+    };
+  if (
+    name === "attendance.policy.people" ||
+    name === "attendance.checkinRule.references"
+  )
+    return { ...page, items: [selected] };
+  if (name === "attendance.checkinRule.get") {
+    const config = {
+      ...newRule(),
+      groupname: "Morning",
+      checkindate: [blankGroup()],
+      range: { userid: [44], party_id: [], tagid: [] },
+      wifimac_infos: [{ wifiname: "Office", wifimac: "10:02:03:04:05:06" }],
+    };
+    return { id: 6, revision: 3, config };
+  }
+  return { ...page, total: 0, items: [] };
+}
+it("opens the new rule in settings without inheriting legacy authoring grants", async () => {
+  const user = userEvent.setup();
+  mount("/attendance/settings?tab=rules&dialog=edit", localRuleData, [
+    ...ruleGrants.filter((grant) => grant !== "attendance.checkinRule.save"),
+    "attendance.policy.list",
+    "attendance.policy.save",
+    "attendance.policy.disable",
+    "attendance.policy.jobs",
+    "attendance.wecom.ruleGroups",
+  ]);
+  const name = await screen.findByText("Morning");
+  expect(screen.getByText("考勤规则")).toBeVisible();
+  expect(screen.getByText("固定时间上下班")).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("button", { name: "上下班规则" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "新增规则" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "新建上下班规则" })).toBeNull();
+  expect(
+    api.read.mock.calls
+      .map(([capability]) => capability)
+      .filter((capability) => capability.startsWith("attendance.")),
+  ).toEqual(["attendance.checkinRule.list"]);
+  await user.click(name);
+  const view = within(
+    await screen.findByRole("dialog", { name: "查看上下班规则" }),
+  );
+  expect(await view.findByDisplayValue("Morning")).toHaveAttribute("readonly");
+  expect(view.queryByRole("button", { name: "保存规则" })).toBeNull();
+  await user.click(view.getByRole("button", { name: "关闭" }));
+  expect(await screen.findByText("Morning")).toBeVisible();
+  expect(screen.getByRole("tab", { name: "规则与日历" })).toBeVisible();
+  expect(api.execute).not.toHaveBeenCalled();
+});
+
+it("applies server search and rule pagination independently of the calendar", async () => {
+  const user = userEvent.setup();
+  await changeLanguage("en", false);
+  mount(
+    "/attendance/settings?tab=rules&rulePage=2&rulePageSize=10&page=7&pageSize=50",
+    (name: string) =>
+      name === "attendance.checkinRule.list"
+        ? { ...localRuleData(name), page: 2, pageSize: 10, total: 23 }
+        : localRuleData(name),
+    [...ruleGrants, "attendance.calendar.entries"],
+  );
+  const latest = (capability: string) =>
+    api.read.mock.calls.filter(([name]) => name === capability).at(-1)?.[1];
+  expect(await screen.findByText("Morning")).toBeVisible();
+  expect(screen.getByText("Page 2 of 3")).toBeVisible();
+  expect(latest("attendance.checkinRule.list")).toMatchObject({
+    page: 2,
+    pageSize: 10,
+  });
+  await user.type(screen.getByRole("textbox"), "Morn");
+  await waitFor(() =>
+    expect(latest("attendance.checkinRule.list")).toMatchObject({
+      keyword: "Morn",
+      pageSize: 10,
+    }),
+  );
+  expect(screen.getByText("Page 1 of 3")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "View work calendar" }));
+  await waitFor(() =>
+    expect(latest("attendance.calendar.entries")).toMatchObject({
+      page: 7,
+      pageSize: 50,
+    }),
+  );
+  expect(latest("attendance.calendar.entries")).not.toHaveProperty("keyword");
+});
+
+it("opens a local rule from settings and saves a single complete draft without contacting WeCom", async () => {
+  const user = userEvent.setup();
+  mount("/attendance/settings", localRuleData, ruleGrants);
+  expect(await screen.findByText("考勤规则")).toBeVisible();
+  await user.click(
+    await screen.findByRole("button", { name: "新建上下班规则" }),
+  );
+  const form = within(
+    await screen.findByRole("dialog", { name: "新建上下班规则" }),
+  );
+  await user.click(form.getByRole("button", { name: "保存规则" }));
+  expect(form.getByRole("alert")).toHaveTextContent("规则名称");
+  fireEvent.change(form.getByLabelText("规则名称", { selector: "input" }), {
+    target: { value: "Office" },
+  });
+  await user.click(form.getByRole("button", { name: "添加打卡人员" }));
+  const picker = within(
+    await screen.findByRole("dialog", { name: "打卡人员" }),
+  );
+  await user.click(await picker.findByText(selected.name));
+  await user.click(picker.getByRole("button", { name: "确定" }));
+  const time = within(form.getByRole("group", { name: "打卡时间" }));
+  await user.click(time.getByRole("button", { name: "添加" }));
+  const timeDialog = within(
+    await screen.findByRole("dialog", { name: "打卡时间" }),
+  );
+  await user.click(timeDialog.getByRole("button", { name: "保存" }));
+  const wifi = within(form.getByRole("group", { name: "打卡WiFi" }));
+  await user.click(wifi.getByRole("button"));
+  const wifiDialog = within(
+    await screen.findByRole("dialog", { name: "添加打卡WiFi" }),
+  );
+  fireEvent.change(
+    wifiDialog.getByLabelText("WiFi名称", { selector: "input" }),
+    { target: { value: "Office" } },
+  );
+  fireEvent.change(
+    wifiDialog.getByLabelText("WiFi的MAC地址", { selector: "input" }),
+    { target: { value: "10:02:03:04:05:06" } },
+  );
+  await user.click(wifiDialog.getByRole("button", { name: "保存" }));
+  expect(api.execute).not.toHaveBeenCalled();
+  api.execute.mockResolvedValue({
+    status: "succeeded",
+    data: { id: 6, revision: 1 },
+  });
+  await user.click(form.getByRole("button", { name: "保存规则" }));
+  await waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+  expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
+    "attendance.checkinRule.save",
+    "1.0.0",
+    {
+      config: expect.objectContaining({
+        groupname: "Office",
+        grouptype: 1,
+        range: { userid: [44], party_id: [], tagid: [] },
+        checkindate: [
+          expect.objectContaining({
+            checkintime: [
+              expect.objectContaining({
+                work_sec: 32400,
+                remind_work_sec: 31800,
+              }),
+            ],
+          }),
+        ],
+        wifimac_infos: [{ wifiname: "Office", wifimac: "10:02:03:04:05:06" }],
+        timezone: "Asia/Shanghai",
+        ot_info_v2: newRule().ot_info_v2,
+      }),
+    },
+  ]);
+  expect(await screen.findByText("考勤规则")).toBeVisible();
+  expect(screen.getByRole("tab", { name: "规则与日历" })).toBeVisible();
+  expect(
+    screen.getByText("上下班规则仅保存在本地，尚未用于考勤计算。"),
+  ).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(api.read.mock.calls.some(([name]) => name.includes("wecom"))).toBe(
+    false,
+  );
+}, 20000);
+it("locks a saved time zone and retains the revision and changes when a save fails", async () => {
+  const user = userEvent.setup();
+  mount(rulesPath + "/6/edit", localRuleData, ruleGrants);
+  const form = within(
+    await screen.findByRole("dialog", { name: "编辑上下班规则" }),
+  );
+  const name = await form.findByDisplayValue("Morning");
+  fireEvent.change(name, { target: { value: "Revised" } });
+  api.execute.mockResolvedValue({ status: "failed", errorCode: "conflict" });
+  await user.click(form.getByRole("button", { name: "保存规则" }));
+  await waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+  expect(api.execute.mock.calls[0][2]).toMatchObject({
+    id: 6,
+    expectedRevision: 3,
+    config: {
+      groupname: "Revised",
+      timezone: "Asia/Shanghai",
+      range: { userid: [44], party_id: [], tagid: [] },
+    },
+  });
+  expect(name).toHaveValue("Revised");
+  await user.click(form.getByRole("button", { name: "取消" }));
+  const dialog = within(
+    await screen.findByRole("dialog", { name: "放弃修改" }),
+  );
+  await user.click(dialog.getByRole("button", { name: "取消" }));
+  expect(name).toHaveValue("Revised");
+  await user.click(form.getByRole("button", { name: "取消" }));
+  await user.click(await screen.findByRole("button", { name: "放弃" }));
+  expect(await screen.findByText("考勤规则")).toBeVisible();
+  expect(api.execute).toHaveBeenCalledTimes(1);
+});
+it("opens history read-only and returns through the revisions to settings", async () => {
+  const user = userEvent.setup();
+  mount("/attendance/settings?tab=rules", localRuleData, ruleGrants);
+  await user.click(
+    await screen.findByRole("button", { name: i18n.t("admin:fields.actions") }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "修订记录" }));
+  expect(await screen.findByText("Robin")).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: i18n.t("admin:fields.actions") }),
+  );
+  await user.click(
+    await screen.findByRole("menuitem", { name: "查看上下班规则" }),
+  );
+  const form = within(
+    await screen.findByRole("dialog", { name: "规则历史版本" }),
+  );
+  expect(await form.findByDisplayValue("Morning")).toHaveAttribute("readonly");
+  expect(form.queryByRole("button", { name: "保存规则" })).toBeNull();
+  expect(
+    api.read.mock.calls.find(
+      ([name]) => name === "attendance.checkinRule.get",
+    )?.[1],
+  ).toMatchObject({ id: 6, revision: 3 });
+  await user.click(form.getByRole("button", { name: "关闭" }));
+  expect(await screen.findByText("Robin")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "返回考勤规则" }));
+  expect(await screen.findByText("Morning")).toBeVisible();
+  expect(screen.getByRole("tab", { name: "规则与日历" })).toBeVisible();
+  expect(api.execute).not.toHaveBeenCalled();
 });
 
 it("opens personal day evidence without loading applications, monthly data or a missing-punch inbox", async () => {
@@ -360,7 +631,9 @@ it("uses HRM read-only collection without exposing settings editing or a file im
     { from: day.date, until: day.date },
   ]);
   expect(
-    api.read.mock.calls.some(([name]) => name.startsWith("attendance.policy.")),
+    api.read.mock.calls.some(([name]) =>
+      /^attendance\.(policy|checkinRule)\./.test(name),
+    ),
   ).toBe(false);
 });
 
@@ -369,13 +642,10 @@ it("shows the rules and work calendar independently of sync grants", async () =>
   await changeLanguage("en", false);
   mount(
     "/attendance/settings",
-    (name: string) =>
-      name === "attendance.policy.list"
-        ? { items: [] }
-        : { ...page, items: [], total: 0 },
+    localRuleData,
     [
       "attendance.settings.open",
-      "attendance.policy.list",
+      "attendance.checkinRule.list",
       "attendance.calendar.entries",
       "attendance.calendar.revise",
     ],
@@ -385,12 +655,21 @@ it("shows the rules and work calendar independently of sync grants", async () =>
     await screen.findByRole("tab", { name: "Rules and calendar" }),
   ).toBeVisible();
   expect(
-    screen.queryByRole("button", { name: "Add rule" }),
+    screen.queryByRole("button", { name: "New check-in rule" }),
   ).not.toBeInTheDocument();
+  expect(await screen.findByText("Morning")).toBeVisible();
+  expect(
+    api.read.mock.calls.some(
+      ([name]) => name === "attendance.calendar.entries",
+    ),
+  ).toBe(false);
   await user.click(screen.getByRole("button", { name: "View work calendar" }));
   expect(
     await screen.findByRole("button", { name: "Add calendar entry" }),
   ).toBeVisible();
+  expect(screen.queryByText("Morning")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Back to rules" }));
+  expect(await screen.findByText("Morning")).toBeVisible();
   expect(
     screen.queryByRole("tab", { name: "Data sync" }),
   ).not.toBeInTheDocument();
@@ -435,80 +714,68 @@ it("reads WeCom differences only on demand and hides rule changes from sync read
   expect(api.execute).not.toHaveBeenCalled();
 });
 
-it("publishes a later revision of a disabled hourly rule with the original scope", async () => {
+it("revises a rule from the only settings list and reloads it with the original scope", async () => {
   const user = userEvent.setup();
-  const inputs = {
-    id: "18",
-    name: "Workshop hours",
-    effectiveDate: "2026-10-01",
-    payType: "hourly",
-    mode: "fixed",
-    standardMinutes: 480,
-    windows: "08:00-12:00,13:00-17:00",
-    breaks: "12:00-13:00",
-    weekend: "double",
-    outingDays: 2,
-    overtimeStart: "18:00",
-    overtimeAfter: 0,
-    flexibleUntil: "",
-    mandatoryPay: false,
-    paidOvertime: false,
-    correctionDays: 5,
-    correctionLimit: 0,
-    extraCorrectionDays: 3,
-    extraCorrectionLimit: 1,
-    sharedLimit: false,
-    freeCount: 0,
-    gapMinutes: 3,
-    employeeId: 23,
-    departmentId: 0,
-    jobId: 0,
-    wecomGroupId: 0,
-  };
-  const policy = {
-    ...inputs,
-    employeeName: "Robin",
-    departmentName: "",
-    jobName: "",
-    scopeName: "Robin (E023)",
-    disabled: true,
-    revision: 18,
-  };
   mount(
     "/attendance/settings?tab=rules",
-    (name: string) =>
-      name === "attendance.policy.list"
-        ? { items: [policy] }
-        : { items: [], total: 0 },
+    (name: string) => {
+      if (
+        name === "attendance.checkinRule.list" &&
+        api.execute.mock.calls.length
+      ) {
+        return {
+          ...page,
+          items: [{ ...morningRule, name: "Revised", revision: 4 }],
+        };
+      }
+      return localRuleData(name);
+    },
     [
-      "attendance.settings.open",
+      ...ruleGrants,
       "attendance.policy.list",
       "attendance.policy.disable",
       "attendance.policy.save",
-      "attendance.wecom.ruleGroups",
+      "attendance.batch.list",
     ],
-    current,
   );
+  expect(await screen.findByText("Morning")).toBeVisible();
+  expect(screen.getByRole("tab", { name: "数据同步" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "新增规则" })).toBeNull();
   await user.click(
-    await screen.findByRole("button", { name: i18n.t("admin:fields.actions") }),
+    screen.getByRole("button", { name: i18n.t("admin:fields.actions") }),
   );
-  expect(
-    screen.queryByRole("menuitem", { name: "停用规则" }),
-  ).not.toBeInTheDocument();
-  await user.click(await screen.findByRole("menuitem", { name: "修订规则" }));
-  const dialog = within(await screen.findByRole("dialog"));
-  expect(dialog.getByDisplayValue(policy.scopeName)).toBeDisabled();
-  const effectiveDate = "2026-12-01";
-  fireEvent.change(dialog.getByLabelText("生效日期"), {
-    target: { value: effectiveDate },
+  expect(screen.queryByRole("menuitem", { name: "停用规则" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "修订规则" })).toBeNull();
+  await user.click(
+    await screen.findByRole("menuitem", { name: "编辑上下班规则" }),
+  );
+  const dialog = within(
+    await screen.findByRole("dialog", { name: "编辑上下班规则" }),
+  );
+  fireEvent.change(await dialog.findByDisplayValue("Morning"), {
+    target: { value: "Revised" },
   });
-  await user.click(dialog.getByRole("button", { name: "工作与休息时段" }));
-  expect(dialog.queryByText("计发加班费")).not.toBeInTheDocument();
-  await user.click(dialog.getByRole("button", { name: "修订规则" }));
-  await waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+  api.execute.mockResolvedValue({
+    status: "succeeded",
+    data: { id: 6, revision: 4 },
+  });
+  await user.click(dialog.getByRole("button", { name: "保存规则" }));
+  expect(await screen.findByText("Revised")).toBeVisible();
+  expect(screen.getByRole("tab", { name: "规则与日历" })).toBeVisible();
+  expect(api.execute).toHaveBeenCalledTimes(1);
   expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
-    "attendance.policy.save",
+    "attendance.checkinRule.save",
     "1.0.0",
-    { ...inputs, effectiveDate },
+    {
+      id: 6,
+      expectedRevision: 3,
+      config: expect.objectContaining({
+        groupname: "Revised",
+        range: { userid: [44], party_id: [], tagid: [] },
+      }),
+    },
   ]);
+  expect(
+    api.read.mock.calls.some(([name]) => name === "attendance.policy.list"),
+  ).toBe(false);
 });

@@ -1,4 +1,10 @@
 {
+  "attendance_checkin_rule": {
+    "label": "Check-in rule"
+  },
+  "attendance_checkin_rule_revision": {
+    "label": "Check-in rule revision"
+  },
   "attendance_policy": {
     "label": "Attendance policy and scope"
   },
@@ -92,6 +98,12 @@
   },
   "hr_capacity_adjustment": {
     "label": "Headcount adjustment"
+  },
+  "hr_temporary_worker": {
+    "label": "Temporary worker"
+  },
+  "hr_person_number": {
+    "label": "HR number register"
   },
   "hr_employee": {
     "label": "Employee record",

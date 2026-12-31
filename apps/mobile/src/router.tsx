@@ -8,6 +8,7 @@ import {
 import { FederationCallbackPage } from "@/features/identity/federation-callback";
 import { prepareConsole } from "@/i18n";
 import { LoginPage } from "./login";
+import { WeComLogin } from "./wecom-login";
 
 const Shell = lazy(async () => {
   const [platform] = await Promise.all([
@@ -56,6 +57,11 @@ export const routes: RouteObject[] = [
     element: <AuthBoundary />,
     children: [
       { path: "/login", element: <LoginPage /> },
+      { path: "/login/wecom", element: <WeComLogin key="start" /> },
+      {
+        path: "/login/wecom/callback",
+        element: <WeComLogin key="callback" callback />,
+      },
       { path: "/sign-in/:application", element: <LoginPage /> },
       { path: "/login/oidc", element: <FederationCallbackPage /> },
       {

@@ -32,7 +32,12 @@ func newAttendanceV2(t *testing.T, configure ...func(*attendance.Plugin)) *hireF
 
 func attendanceFixture(t *testing.T, version string, configure ...func(*attendance.Plugin)) *hireFixture {
 	t.Helper()
-	f := newHire(t)
+	// Install the dependency pinned by the chosen attendance release on both tenants.
+	hrVersion := hr.RuntimeApplication().Version
+	if version == "1.0.0" || version == "1.1.0" {
+		hrVersion = "1.6.0"
+	}
+	f := newHireAtVersion(t, hrVersion)
 	seq := f.seq
 	h := buildProjectHarness(t, f.pool, f.iam, f.rootAccount, func(_ *governance.Core, m *plugin.Manager) *plugin.Manager {
 		plugins := m.Plugins()

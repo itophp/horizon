@@ -609,6 +609,134 @@ func EncodeCompleteFederationError(encoder func(context.Context, http.ResponseWr
 	}
 }
 
+// EncodeCompleteFederationSecondFactorResponse returns an encoder for
+// responses returned by the identity complete_federation_second_factor
+// endpoint.
+func EncodeCompleteFederationSecondFactorResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*identity.FederationCompleteResult)
+		enc := encoder(ctx, w)
+		body := NewCompleteFederationSecondFactorResponseBody(res)
+		if res.Cookie != nil {
+			w.Header().Set("Set-Cookie", *res.Cookie)
+		}
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeCompleteFederationSecondFactorRequest returns a decoder for requests
+// sent to the identity complete_federation_second_factor endpoint.
+func DecodeCompleteFederationSecondFactorRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*identity.CompleteFederationSecondFactorPayload, error) {
+	return func(r *http.Request) (*identity.CompleteFederationSecondFactorPayload, error) {
+		var payload *identity.CompleteFederationSecondFactorPayload
+		var (
+			body CompleteFederationSecondFactorRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateCompleteFederationSecondFactorRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			cookie string
+		)
+		cookie = r.Header.Get("Cookie")
+		if cookie == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("cookie", "header"))
+		}
+		if utf8.RuneCountInString(cookie) > 16384 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("cookie", cookie, utf8.RuneCountInString(cookie), 16384, false))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewCompleteFederationSecondFactorPayload(&body, cookie)
+
+		return payload, nil
+	}
+}
+
+// EncodeCompleteFederationSecondFactorError returns an encoder for errors
+// returned by the complete_federation_second_factor identity endpoint.
+func EncodeCompleteFederationSecondFactorError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "unauthenticated":
+			var res *identity.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCompleteFederationSecondFactorUnauthenticatedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		case "rate_limited":
+			var res *identity.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCompleteFederationSecondFactorRateLimitedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusTooManyRequests)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *identity.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCompleteFederationSecondFactorUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "internal":
+			var res *identity.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCompleteFederationSecondFactorInternalResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeTemporaryAccessResponse returns an encoder for responses returned by
 // the identity temporary_access endpoint.
 func EncodeTemporaryAccessResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {

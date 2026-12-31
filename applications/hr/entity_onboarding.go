@@ -25,6 +25,14 @@ func entities() []c.Entity {
 	tenant := field("tenantId", c.AttributeSystem, c.TypeString)
 	created := field("createdAt", c.AttributeSystem, c.TypeTimestamp)
 	declared := []c.Entity{
+		{Name: temporaryWorker, Domain: "hr", Table: "hr_temporary_workers", Key: "id", Description: "Independent temporary worker dossier without an identity or account.",
+			Attributes: []c.Attribute{key, tenant, ref("organizationId", false), ref("ownerId", false), ref("departmentId", true), ref("jobId", true),
+				{Name: "employeeNo", Kind: c.AttributeBusiness, Type: c.TypeString, Required: true, Sensitive: true}, data("profile", "object"),
+				field("startDate", c.AttributeBusiness, c.TypeDate), {Name: "endDate", Kind: c.AttributeBusiness, Type: c.TypeDate, Nullable: true},
+				field("revision", c.AttributeSystem, c.TypeInteger), created, field("updatedAt", c.AttributeSystem, c.TypeTimestamp)},
+			Relations: []c.Relation{relation("organization", "organization", "organization_id", true), relation("owner", "account", "owner_id", true), relation("department", "department", "department_id", false), relation("job", catalogEntity, "job_id", false)}},
+		{Name: personNumber, Domain: "hr", Table: "hr_person_numbers", Key: "id", Description: "Tenant-wide employee number reservation for both HR registers.",
+			Attributes: []c.Attribute{key, tenant, {Name: "employeeNo", Kind: c.AttributeBusiness, Type: c.TypeString, Required: true, Sensitive: true}, field("temporary", c.AttributeBusiness, c.TypeBoolean), field("personId", c.AttributeBusiness, c.TypeInteger)}},
 		{Name: onboarding, Domain: "hr", Table: "hr_onboardings", Key: "id", Description: "Candidate dossier and its current approval round. The approval center owns the decision.",
 			Attributes: []c.Attribute{
 				field("id", c.AttributeSystem, c.TypeString), tenant, ref("organizationId", false), ref("ownerId", false), ref("departmentId", true),

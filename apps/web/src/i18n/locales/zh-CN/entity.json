@@ -1,4 +1,10 @@
 {
+  "attendance_checkin_rule": {
+    "label": "上下班规则"
+  },
+  "attendance_checkin_rule_revision": {
+    "label": "上下班规则修订记录"
+  },
   "attendance_policy": {
     "label": "考勤规则与适用范围"
   },
@@ -92,6 +98,12 @@
   },
   "hr_capacity_adjustment": {
     "label": "编制调整记录"
+  },
+  "hr_temporary_worker": {
+    "label": "临时工档案"
+  },
+  "hr_person_number": {
+    "label": "人事工号登记"
   },
   "hr_employee": {
     "label": "员工档案",

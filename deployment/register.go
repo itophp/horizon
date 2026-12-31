@@ -18,6 +18,7 @@ import (
 	"horizon/applications/hr"
 	identityapp "horizon/applications/identity"
 	"horizon/applications/knowledge"
+	"horizon/applications/legacyhrm"
 	"horizon/applications/mail"
 	"horizon/applications/projects"
 	"horizon/applications/wecom"
@@ -122,6 +123,9 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 // BuiltinPlugins constructs and registers every builtin application plugin.
 func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	enterprise := wecom.New(core)
+	if err := core.Identity.ConfigureManagedLoginProviders(map[string]identity.ManagedLoginProvider{"wecom": wecom.Login{Plugin: enterprise}}); err != nil {
+		panic(err)
+	}
 	directory := wecomapproval.Directory{Store: enterprise.Store}
 	personnel := hr.New(core, directory, enterprise)
 	personnel.ReminderMessenger = enterprise
@@ -143,6 +147,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 		documents.Plugin{Core: core},
 		accounts,
 		personnel,
+		legacyhrm.Plugin{Core: core},
 		attendance.New(core, hr.AttendancePeople{}, enterprise),
 		knowledge.Plugin{},
 		projects.Plugin{Module: projects.New(core.Pool)},
@@ -187,9 +192,14 @@ func applicationSignIns(manager *plugin.Manager) ([]app.SignInApplication, strin
 func PluginSettings(manager *plugin.Manager) []governance.Definition {
 	var definitions []governance.Definition
 	for _, setting := range manager.Catalog.Settings {
+		kind := setting.Kind
+		// Plugin manifests spell the governance boolean type "bool".
+		if kind == "bool" {
+			kind = "boolean"
+		}
 		definitions = append(definitions, governance.Definition{
 			ApplicationID: setting.ApplicationID, Installation: setting.Installation, InstallationVersion: setting.InstallationVersion,
-			Key: setting.Key, Group: setting.Group, Kind: setting.Kind, Default: setting.Default,
+			Key: setting.Key, Group: setting.Group, Kind: kind, Default: setting.Default,
 			Scopes: setting.Scopes, Choices: setting.Choices,
 			Sensitive: setting.Sensitive, Secret: setting.Secret, Min: setting.Min, Max: setting.Max, UI: setting.UI,
 		})

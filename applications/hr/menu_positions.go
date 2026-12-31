@@ -16,6 +16,7 @@ func (Plugin) MenuPositions() map[string]navigation.MenuPosition {
 		"hr/" + reminderPage:            overview,
 		"hr/" + homePage:                people,
 		"hr/hr.staff":                   people,
+		"hr/" + temporaryPage:           people,
 		"hr/hr.departure":               people,
 		"hr/hr.pending":                 people,
 		"hr/" + wecomPage:               people,

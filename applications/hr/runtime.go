@@ -9,12 +9,13 @@ import (
 )
 
 const (
-	dossierPage = "hr.dossier"
-	accessPage  = "hr.access"
-	accessKind  = "hr-provisioning-actions"
-	homePage    = "hr.workspace"
-	editorKind  = "hr-dossier-editor"
-	launchKind  = "hr-onboarding-actions"
+	dossierPage     = "hr.dossier"
+	accessPage      = "hr.access"
+	accessKind      = "hr-provisioning-actions"
+	homePage        = "hr.workspace"
+	editorKind      = "hr-dossier-editor"
+	launchKind      = "hr-onboarding-actions"
+	cancelSelection = "_onboardingCancellation"
 )
 
 func registerContracts() {
@@ -26,9 +27,10 @@ func registerContracts() {
 	registerPayTypeContracts()
 	registerPayerContracts()
 	registerPayPlanContracts()
+	const listFilterProps = `{"type":"object","properties":{"listFilters":{"type":"boolean"}},"additionalProperties":false}`
 	ar.RegisterUIContracts(ar.UIContract{
 		Name: catalogEditorKind, Version: "1.0", Category: "element", Description: "Create, edit and change availability of a job or grade.",
-		PropsSchema: `{"type":"object","properties":{"listFilters":{"type":"boolean"}},"additionalProperties":false}`,
+		PropsSchema: listFilterProps,
 		Events:      []string{"create", "update", "setActive", "reload"}, Slots: []string{}, Binding: "data",
 		ReadOnly: "Disable mutations, document access and suggestions.",
 		Example:  `{"type":"component","component":{"id":"hr-catalog-editor","kind":"hr-catalog-editor","version":"1.0","props":{}}}`,
@@ -44,12 +46,16 @@ func registerContracts() {
 		{"hr-salary-import", "Prepare and submit initial salaries for independent review.", []string{"payerOptions", "import", "reload"}},
 		{lifecycleKind, "Manage probation, review changes and record handover results for one employee.", []string{"options", "jobOptions", "gradeOptions", "plan", "request", "template", "preview", "submit", "cancelChange", "apply", "task", "dossier", "reload", "complete", "settlementGet", "settlementSave", "settlementReview", "settlementPay", "settlementAdjust", "departureRemove", "departureReconcile"}},
 		{reviewKind, "Submit a self-assessment or a review of a direct report.", []string{"evaluate", "reload"}},
-		{launchKind, "Recognize a resume and create an onboarding record or prepare an approval template.", []string{"create", "recognize", "template", "options", "jobOptions", "gradeOptions", "open", "reload"}},
+		{launchKind, "Create or cancel an onboarding record, recognize a resume or prepare an approval template.", []string{"create", "recognize", "template", "options", "jobOptions", "gradeOptions", "open", "reload", "cancel", "dismiss"}},
 		{editorKind, "Review private resume evidence, edit personnel information and handle the current arrival.", []string{"options", "jobOptions", "gradeOptions", "save", "upload", "download", "inspect", "prepare", "extract", "review", "issueSupplement", "preview", "submit", "reschedule", "cancel", "confirm", "provision", "reload"}},
 		{accessKind, "Check and recover access for a confirmed employee without opening the personnel dossier.", []string{"provision", "reload"}},
 	} {
+		props := `{"type":"object","additionalProperties":false}`
+		if spec.name == launchKind {
+			props = listFilterProps
+		}
 		ar.RegisterUIContracts(ar.UIContract{Name: spec.name, Version: "1.0", Category: "element", Description: spec.description,
-			PropsSchema: `{"type":"object","additionalProperties":false}`, Events: spec.events, Slots: []string{}, Binding: "data", ReadOnly: "Disable mutations, document access and suggestions.",
+			PropsSchema: props, Events: spec.events, Slots: []string{}, Binding: "data", ReadOnly: "Disable mutations, document access and suggestions.",
 			Example: `{"type":"component","component":{"id":"` + spec.name + `","kind":"` + spec.name + `","version":"1.0","props":{}}}`})
 	}
 }
@@ -101,7 +107,7 @@ func listFilters() (*c.Schema, []ar.ListFilterField) {
 	}
 	return c.ListFilters(rules), fields
 }
-func table(view string, withSupplement bool) ar.Node {
+func table(view string, withSupplement, withCancel bool) ar.Node {
 	cols := []object{{"name": "name", "labelKey": "hr:fields.name", "display": "fallback", "emptyKey": "hr:unnamed"}, {"name": "department", "labelKey": "hr:fields.departmentId"}, {"name": "job", "labelKey": "hr:fields.job"}}
 	if view == "employees" || view == "exceptions" {
 		cols = append(cols, object{"name": "employeeNo", "labelKey": "hr:fields.employeeNo", "display": "mono"}, object{"name": "actualDate", "labelKey": "hr:actualDate"})
@@ -121,6 +127,15 @@ func table(view string, withSupplement bool) ar.Node {
 	if view == "employees" || view == "exceptions" {
 		actions = append(actions, object{"mode": "event", "event": "access", "icon": "users", "permission": provisionGetName, "labelKey": "hr:accountSetup"})
 		events = append(events, nav("access", accessPage, ar.Bind("id", "event.caseNo")))
+	} else if withCancel {
+		actions = append(actions, object{
+			"mode": "event", "event": "cancel", "icon": "reject", "permission": cancelName, "labelKey": "hr:cancel",
+			"when": ar.Condition("not", ar.Condition("in", ar.Path("record.status"), ar.Literal(`["confirmed","cancelled"]`))),
+		})
+		events = append(events, ar.EventBinding{Event: "cancel", Action: "setData", Target: cancelSelection,
+			Payload: ar.Expression{Kind: "object", Fields: []ar.Mapping{
+				ar.Bind("id", "event.caseNo"), ar.Bind("revision", "event.revision"), ar.Bind("name", "event.name"),
+			}}})
 	}
 	panel := region("cases-table", "table-panel", "$cases", object{"keyField": "caseNo", "rowsPath": "items", "columns": cols, "search": false, "rowActions": actions}, events...)
 	panel.Layout.Props.ColumnSpan = new(12)
@@ -205,7 +220,13 @@ func dossier() ar.Node {
 	return edit
 }
 func RuntimeApplication() ar.ApplicationV2 {
-	app := personnelWithDeparture("1.6.0")
+	app := personnelWithSupplement("1.7.0")
+	addTemporaryPages(app.Protocol)
+	return app
+}
+
+func personnelWithSupplement(appVersion string) ar.ApplicationV2 {
+	app := personnelWithDeparture(appVersion)
 	for _, page := range app.Protocol.Pages {
 		if page.ID == dossierPage {
 			panel, _ := ar.FindAIComponent(page.Root, editorKind)
@@ -293,8 +314,25 @@ func personnelApplication(appVersion string) ar.ApplicationV2 {
 			commands = append(commands, goTo("back", "views.all", homePage, listName))
 		}
 		commands = append(commands, region(launchKind, launchKind, "", object{}, action("create", createName, true, "profile"), action("template", templateName, true, "hrManagerId"), action("options", referenceName, false, "source", "search", "ids"), nav("open", dossierPage, ar.Bind("id", "event.id")), ar.EventBinding{Event: "reload", Action: "refresh", Target: "cases"}))
-		app.Providers = append(app.Providers, ar.Provider{ID: id, Capability: ar.Ref(listName), KeyField: "caseNo", Pagination: "none", Input: []ar.Mapping{ar.Const("view", strconv.Quote(view))}, Filters: filters})
-		app.Pages = append(app.Pages, page(id, route, "views."+view, listName, "cases", commands, append(body, table(view, appVersion == "1.6.0"))))
+		current := appVersion == "1.6.1" || appVersion == "1.7.0"
+		withCancel := current && view != "employees" && view != "exceptions" && view != "cancelled"
+		source := ar.Ref(listName)
+		if withCancel {
+			source.Version = listRevisionVersion
+		}
+		app.Providers = append(app.Providers, ar.Provider{ID: id, Capability: source, KeyField: "caseNo", Pagination: "none", Input: []ar.Mapping{ar.Const("view", strconv.Quote(view))}, Filters: filters})
+		cases := table(view, current || appVersion == "1.6.0", withCancel)
+		list := page(id, route, "views."+view, listName, "cases", commands, append(body, cases))
+		if current {
+			launch, _ := ar.FindAIComponent(list.Root, launchKind)
+			launch.Props["listFilters"] = false
+			if withCancel {
+				list.Root.Layout.Data = append(list.Root.Layout.Data, ar.DataSpec{ID: cancelSelection})
+				launch.Events = append(launch.Events, action("cancel", cancelName, true, "id", "revision", "reason"),
+					ar.EventBinding{Event: "dismiss", Action: "setData", Target: cancelSelection})
+			}
+		}
+		app.Pages = append(app.Pages, list)
 	}
 	app.Providers = append(app.Providers, ar.Provider{ID: dossierPage, Capability: ar.Ref(getName), KeyField: "id", Pagination: "none", Input: []ar.Mapping{ar.Bind("id", "route.id")}})
 	app.Pages = append(app.Pages, page(dossierPage, "/hr/onboarding/:id", "dossier", getName, "dossier", []ar.Node{goTo("back", "views.all", homePage, listName)}, []ar.Node{dossier()}))

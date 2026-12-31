@@ -23,6 +23,7 @@ import { FederationProviders } from "@/features/identity/federation-providers";
 import { LoginIdentityOptions } from "@/features/identity/login-identity-options";
 import { PasswordRecovery } from "@/features/identity/password-recovery";
 import { LiquidLens } from "./liquid-lens";
+import { WeComButton } from "./wecom-login";
 
 const schema = z.object({
   username: z
@@ -250,6 +251,7 @@ function LoginForm({ application }: { application?: string }) {
               onClose={() => setHelp(false)}
             />
           )}
+          {!application && <WeComButton />}
           {!application && <FederationProviders purpose="login" />}
           <div className="login-secure">
             <LockKeyhole size={12} />

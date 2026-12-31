@@ -6,7 +6,7 @@
   "receipt": " 已新增 {{employees}} 份员工档案。部门新增 {{departmentsCreated}}、更新 {{departmentsUpdated}}，账号新增 {{created}}、更新 {{updated}}，任职新增 {{added}}、移除 {{removed}}。",
   "sync": "企微同步",
   "review": "企微通讯录预览",
-  "description": "「开始同步」只刷新快照。「确认导入」同步部门、账号及任职，并以企微 UserID 为工号补建正式员工档案。已有档案保持不变。请在员工名册中补齐实际入职日等资料。新账号以小写 UserID 登录，无初始角色，需管理员重置密码。",
+  "description": "「开始同步」只刷新快照。「确认导入」同步部门、账号及任职，并以企微 UserID 为工号补建正式员工档案。已有档案保持不变。请在员工名册中补齐实际入职日等资料。新账号以小写 UserID 为登录名，无初始角色。已关联的有效账号可直接使用企微登录。使用密码登录需先重置密码。",
   "employee": "员工档案",
   "employees": {
     "departed": "已离职，请核实企微成员",

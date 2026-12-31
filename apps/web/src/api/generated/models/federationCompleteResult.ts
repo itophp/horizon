@@ -9,5 +9,10 @@ import type { SessionProfile } from "./sessionProfile";
 
 export interface FederationCompleteResult {
   linkProof?: string;
+  /**
+   * Browser-bound, single-use continuation for a required second factor.
+   * @pattern ^[a-f0-9]{64}$
+   */
+  mfaState?: string;
   profile?: SessionProfile;
 }

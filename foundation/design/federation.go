@@ -18,6 +18,7 @@ var FederationCompleteResult = Type("FederationCompleteResult", func() {
 	Attribute("profile", SessionProfile)
 	Attribute("cookie", String)
 	Attribute("linkProof", String)
+	Attribute("mfaState", String, "Browser-bound, single-use continuation for a required second factor.", func() { Pattern("^[a-f0-9]{64}$") })
 })
 
 func federationMethods() {
@@ -70,7 +71,7 @@ func federationMethods() {
 	Method("start_federation", func() {
 		NoSecurity()
 		Payload(func() {
-			Attribute("providerId", String, func() { Pattern("^[a-zA-Z][a-zA-Z0-9_-]{0,39}$") })
+			Attribute("providerId", String, func() { Pattern("^(managed:)?[a-zA-Z][a-zA-Z0-9_-]{0,39}$") })
 			Attribute("purpose", String, func() { Enum("login", "link") })
 			Required("providerId", "purpose")
 		})
@@ -99,6 +100,27 @@ func federationMethods() {
 		Error("rate_limited", IAMProblem)
 		HTTP(func() {
 			POST("/api/auth/federation/complete")
+			Header("cookie:Cookie")
+			Response(StatusOK, func() { Header("cookie:Set-Cookie") })
+			Response("unauthenticated", StatusUnauthorized)
+			Response("rate_limited", StatusTooManyRequests)
+		})
+	})
+	Method("complete_federation_second_factor", func() {
+		Description("Complete a browser-bound external sign-in challenge using a TOTP or recovery code.")
+		NoSecurity()
+		Payload(func() {
+			Attribute("state", String, func() { Pattern("^[a-f0-9]{64}$") })
+			Attribute("cookie", String, func() { MaxLength(16384) })
+			Attribute("mfaCode", String, func() { Pattern("^[0-9]{6}$") })
+			Attribute("recoveryCode", String, func() { Pattern("^[a-f0-9]{32}$") })
+			Required("state", "cookie")
+		})
+		Result(FederationCompleteResult)
+		Error("unauthenticated", IAMProblem)
+		Error("rate_limited", IAMProblem)
+		HTTP(func() {
+			POST("/api/auth/federation/second-factor")
 			Header("cookie:Cookie")
 			Response(StatusOK, func() { Header("cookie:Set-Cookie") })
 			Response("unauthenticated", StatusUnauthorized)

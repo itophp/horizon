@@ -33,7 +33,7 @@ func UsageCommands() []string {
 		"assistant (status|chat|agent|workflow|knowledge|ingest)",
 		"capability (definitions|invoke|invoke-anonymous|invoke-machine|invocations|invocation|approvals|decide|events)",
 		"branding (get|logo)",
-		"identity (saml-callback|complete-saml|federation-providers|start-federation|complete-federation|temporary-access|request-temporary-access|review-temporary-access|cancel-temporary-access|revoke-temporary-access|list-sign-in-identities|select-sign-in-identity|redeem-sign-in-invitation|login|request-registration|complete-registration|request-password-reset|complete-password-reset|me|logout|refresh-session|snapshot)",
+		"identity (saml-callback|complete-saml|federation-providers|start-federation|complete-federation|complete-federation-second-factor|temporary-access|request-temporary-access|review-temporary-access|cancel-temporary-access|revoke-temporary-access|list-sign-in-identities|select-sign-in-identity|redeem-sign-in-invitation|login|request-registration|complete-registration|request-password-reset|complete-password-reset|me|logout|refresh-session|snapshot)",
 	}
 }
 
@@ -220,6 +220,10 @@ func ParseEndpoint(
 		identityCompleteFederationBodyFlag   = new(cliStringFlag)
 		identityCompleteFederationCookieFlag = new(cliStringFlag)
 
+		identityCompleteFederationSecondFactorFlags      = flag.NewFlagSet("complete-federation-second-factor", flag.ExitOnError)
+		identityCompleteFederationSecondFactorBodyFlag   = new(cliStringFlag)
+		identityCompleteFederationSecondFactorCookieFlag = new(cliStringFlag)
+
 		identityTemporaryAccessFlags      = flag.NewFlagSet("temporary-access", flag.ExitOnError)
 		identityTemporaryAccessCookieFlag = new(cliStringFlag)
 
@@ -338,6 +342,8 @@ func ParseEndpoint(
 	identityStartFederationFlags.Var(identityStartFederationBodyFlag, "body", "")
 	identityCompleteFederationFlags.Var(identityCompleteFederationBodyFlag, "body", "")
 	identityCompleteFederationFlags.Var(identityCompleteFederationCookieFlag, "cookie", "")
+	identityCompleteFederationSecondFactorFlags.Var(identityCompleteFederationSecondFactorBodyFlag, "body", "")
+	identityCompleteFederationSecondFactorFlags.Var(identityCompleteFederationSecondFactorCookieFlag, "cookie", "")
 	identityTemporaryAccessFlags.Var(identityTemporaryAccessCookieFlag, "cookie", "")
 	identityRequestTemporaryAccessFlags.Var(identityRequestTemporaryAccessBodyFlag, "body", "")
 	identityRequestTemporaryAccessFlags.Var(identityRequestTemporaryAccessCookieFlag, "cookie", "")
@@ -409,6 +415,7 @@ func ParseEndpoint(
 	identityFederationProvidersFlags.Usage = identityFederationProvidersUsage
 	identityStartFederationFlags.Usage = identityStartFederationUsage
 	identityCompleteFederationFlags.Usage = identityCompleteFederationUsage
+	identityCompleteFederationSecondFactorFlags.Usage = identityCompleteFederationSecondFactorUsage
 	identityTemporaryAccessFlags.Usage = identityTemporaryAccessUsage
 	identityRequestTemporaryAccessFlags.Usage = identityRequestTemporaryAccessUsage
 	identityReviewTemporaryAccessFlags.Usage = identityReviewTemporaryAccessUsage
@@ -592,6 +599,9 @@ func ParseEndpoint(
 
 			case "complete-federation":
 				epf = identityCompleteFederationFlags
+
+			case "complete-federation-second-factor":
+				epf = identityCompleteFederationSecondFactorFlags
 
 			case "temporary-access":
 				epf = identityTemporaryAccessFlags
@@ -787,6 +797,9 @@ func ParseEndpoint(
 			case "complete-federation":
 				endpoint = c.CompleteFederation()
 				data, err = identityc.BuildCompleteFederationPayload(identityCompleteFederationBodyFlag.value, identityCompleteFederationCookieFlag.value)
+			case "complete-federation-second-factor":
+				endpoint = c.CompleteFederationSecondFactor()
+				data, err = identityc.BuildCompleteFederationSecondFactorPayload(identityCompleteFederationSecondFactorBodyFlag.value, identityCompleteFederationSecondFactorCookieFlag.value)
 			case "temporary-access":
 				endpoint = c.TemporaryAccess()
 				data, err = identityc.BuildTemporaryAccessPayload(identityTemporaryAccessCookieFlag.value)
@@ -1510,6 +1523,7 @@ func identityUsage() {
 	fmt.Fprintln(os.Stderr, `    federation-providers: FederationProviders implements federation_providers.`)
 	fmt.Fprintln(os.Stderr, `    start-federation: StartFederation implements start_federation.`)
 	fmt.Fprintln(os.Stderr, `    complete-federation: CompleteFederation implements complete_federation.`)
+	fmt.Fprintln(os.Stderr, `    complete-federation-second-factor: Complete a browser-bound external sign-in challenge using a TOTP or recovery code.`)
 	fmt.Fprintln(os.Stderr, `    temporary-access: TemporaryAccess implements temporary_access.`)
 	fmt.Fprintln(os.Stderr, `    request-temporary-access: RequestTemporaryAccess implements request_temporary_access.`)
 	fmt.Fprintln(os.Stderr, `    review-temporary-access: ReviewTemporaryAccess implements review_temporary_access.`)
@@ -1604,7 +1618,7 @@ func identityStartFederationUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "identity start-federation --body '{\n      \"providerId\": \"O\",\n      \"purpose\": \"link\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "identity start-federation --body '{\n      \"providerId\": \"managed:F\",\n      \"purpose\": \"link\"\n   }'")
 }
 
 func identityCompleteFederationUsage() {
@@ -1625,6 +1639,26 @@ func identityCompleteFederationUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "identity complete-federation --body '{\n      \"code\": \"ik\",\n      \"mfaCode\": \"330363\",\n      \"recoveryCode\": \"399a8616639682f848fb83d5c1fa0491\",\n      \"state\": \"f4d1cc33abad120dccba47ebcf14136e9ed7c915fd8579d6ddaa5ace4780786e\"\n   }' --cookie \"2cs\"")
+}
+
+func identityCompleteFederationSecondFactorUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] identity complete-federation-second-factor", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -cookie STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Complete a browser-bound external sign-in challenge using a TOTP or recovery code.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -cookie STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "identity complete-federation-second-factor --body '{\n      \"mfaCode\": \"576560\",\n      \"recoveryCode\": \"740808a1ea1c92a7cd2a2a4ca0f54872\",\n      \"state\": \"7b372b903bc46e6576c250495dcf2b3fcd19510fbcf28d40e32da34a07b32d8b\"\n   }' --cookie \"din\"")
 }
 
 func identityTemporaryAccessUsage() {

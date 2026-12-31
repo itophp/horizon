@@ -21,6 +21,17 @@ export function registerDeferredComponents(registry: ComponentRegistry) {
     ));
   }
   register(
+    "attendance-rule-draft",
+    "1.0",
+    async () => (await import("@/features/attendance/rules/editor")).RuleDraft,
+  );
+  register(
+    "attendance-rule-section",
+    "1.0",
+    async () =>
+      (await import("@/features/attendance/rules/editor")).RuleSection,
+  );
+  register(
     "chart",
     "1.0",
     async () => (await import("./shadcn-chart")).RuntimeChart,

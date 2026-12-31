@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
@@ -22,6 +22,9 @@ function succeeded(data: unknown, replayed = false) {
 }
 function mount(hash = token) {
   window.history.replaceState(null, "", path + "#" + hash);
+  return renderPage();
+}
+function renderPage() {
   render(
     <BrowserRouter>
       <I18nextProvider i18n={i18n}>
@@ -48,7 +51,76 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.sessionStorage.clear();
   window.history.replaceState(null, "", "/");
+});
+
+it("rechecks the current link after a reload without storing employee input", async () => {
+  send.mockImplementation(async () => succeeded(fields));
+  const user = mount();
+  await user.type(await screen.findByLabelText("City"), "Private city");
+  expect(window.location.hash).toBe("");
+  expect(JSON.stringify(window.history.state)).not.toContain(token);
+  expect(JSON.stringify(window.localStorage)).not.toContain(token);
+  expect(JSON.stringify(window.sessionStorage)).not.toContain("Private city");
+
+  cleanup();
+  renderPage();
+  expect(await screen.findByLabelText("City")).toHaveValue("");
+  expect(request(1)).toEqual(request(0));
+  expect(send).toHaveBeenCalledTimes(2);
+
+  cleanup();
+  send.mockResolvedValueOnce(
+    Response.json({ code: "not_found" }, { status: 404 }),
+  );
+  renderPage();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /invalid, expired/,
+  );
+  expect(request(2)).toEqual(request(0));
+  expect(JSON.stringify(window.sessionStorage)).not.toContain(token);
+  cleanup();
+  renderPage();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /invalid, expired/,
+  );
+  expect(send).toHaveBeenCalledTimes(3);
+});
+
+it.each(["", "?new", "#bad"])(
+  "never resumes the prior link on a separate visit or malformed scan (%s)",
+  async (suffix) => {
+    send.mockImplementation(async () => succeeded(fields));
+    mount();
+    await screen.findByLabelText("City");
+    cleanup();
+    const state = suffix ? window.history.state : null;
+    window.history.replaceState(state, "", path + suffix);
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /invalid, expired/,
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(window.sessionStorage)).not.toContain(token);
+  },
+);
+
+it("allows the initial scan when the webview blocks session storage", async () => {
+  const unavailable = vi
+    .spyOn(window, "sessionStorage", "get")
+    .mockImplementation(() => {
+      throw new DOMException("Blocked", "SecurityError");
+    });
+  try {
+    send.mockResolvedValueOnce(succeeded(fields));
+    mount();
+    expect(await screen.findByLabelText("City")).toBeVisible();
+    expect(window.location.hash).toBe("");
+    expect(request(0).body.input).toEqual({ token });
+  } finally {
+    unavailable.mockRestore();
+  }
 });
 
 it("removes malformed fragments without contacting the gateway", async () => {
@@ -158,6 +230,7 @@ it("renders only missing fields and submits a single confidential patch without 
     "Details submitted",
   );
   expect(screen.queryByLabelText("Mobile")).not.toBeInTheDocument();
+  expect(JSON.stringify(window.sessionStorage)).not.toContain(token);
 });
 
 it("keeps the same key for an uncertain submission, renews it after edits and accepts an empty replay", async () => {
@@ -215,6 +288,12 @@ it.each([null, { key: "next" }])(
     expect(request(1).body.input).toEqual({ token: next });
     expect(window.location.hash).toBe("");
     expect(await screen.findByLabelText("City")).toHaveValue("");
+    expect(JSON.stringify(window.sessionStorage)).not.toContain(token);
+    cleanup();
+    send.mockResolvedValueOnce(succeeded(fields));
+    renderPage();
+    await screen.findByLabelText("City");
+    expect(request(2).body.input).toEqual({ token: next });
   },
 );
 
@@ -231,6 +310,7 @@ it("shows an HR edit conflict and never turns the failed envelope into a receipt
     "HR updated your information.",
   );
   expect(screen.queryByLabelText("City")).not.toBeInTheDocument();
+  expect(JSON.stringify(window.sessionStorage)).not.toContain(token);
 });
 
 it("retries the form load without a URL token and localizes the empty state", async () => {

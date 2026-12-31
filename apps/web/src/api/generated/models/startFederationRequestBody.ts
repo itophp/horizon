@@ -11,7 +11,7 @@ import type { StartFederationRequestBodyPurpose } from "./startFederationRequest
  * Request body for start_federation.
  */
 export interface StartFederationRequestBody {
-  /** @pattern ^[a-zA-Z][a-zA-Z0-9_-]{0,39}$ */
+  /** @pattern ^(managed:)?[a-zA-Z][a-zA-Z0-9_-]{0,39}$ */
   providerId: string;
   purpose: StartFederationRequestBodyPurpose;
 }

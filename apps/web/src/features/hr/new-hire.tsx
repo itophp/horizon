@@ -26,14 +26,13 @@ import {
   ack,
   applySuggestions,
   dossier,
-  extraction,
   formSchema,
-  prepared,
+  recognized,
   type Suggestion,
   type Profile,
 } from "./contract";
 import { read } from "./documents";
-import { ResumeError } from "./resume";
+import { PageEvidence, ResumeError } from "./resume";
 import { RegistrationGroup } from "./registration";
 import { useHR, type RuntimeProps } from "./runtime";
 import {
@@ -44,10 +43,12 @@ import {
 } from "./supplement-code";
 
 const registration = dossier.pick({ registration: true });
-const recognized = extraction.extend({ contacts: prepared.shape.contacts });
 const sections = [
   { name: "basic", groups: ["personal", "identity"] },
-  { name: "background", groups: ["education", "experience", "certificates"] },
+  {
+    name: "background",
+    groups: ["education", "experience", "projects", "certificates"],
+  },
   { name: "job", groups: ["appointment", "arrival"] },
   { name: "family", groups: ["family", "contacts"] },
 ];
@@ -219,13 +220,7 @@ export function NewHire({
           {fileError && (
             <Alert variant="destructive">{t("intake.invalidFile")}</Alert>
           )}
-          {!!api.error &&
-            (api.error instanceof ApiError &&
-            api.error.code === "ai_attachment_invalid" ? (
-              <Alert variant="destructive">{t("intake.unreadable")}</Alert>
-            ) : (
-              <ResumeError error={api.error} />
-            ))}
+          {!!api.error && <ResumeError error={api.error} newHire />}
           <div className="flex justify-between gap-2">
             <Button type="button" variant="outline" onClick={dismiss}>
               {t("back")}
@@ -271,9 +266,17 @@ export function NewHire({
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <ul className="grid gap-1 pt-2">
-                      {resume.items.map(({ group, evidence }, index) => (
-                        <li key={index} className="wrap-anywhere">
-                          <strong>{t("groups." + group)}</strong> {evidence}
+                      {resume.items.map((item, index) => (
+                        <li
+                          key={index}
+                          className="whitespace-pre-wrap wrap-anywhere"
+                        >
+                          <strong>{t("groups." + item.group)}</strong>{" "}
+                          {item.page ? (
+                            <PageEvidence item={item} />
+                          ) : (
+                            item.evidence
+                          )}
                         </li>
                       ))}
                     </ul>

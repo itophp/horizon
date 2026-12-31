@@ -13,6 +13,7 @@ export const hrFrontendPlugin: FrontendPlugin = {
   permissionModules: {
     [scopedPermissionModule("hr", "salary")]: "hr:salary.title",
     hr: "hr:heading",
+    [scopedPermissionModule("hr", "temporaryWorker")]: "hr:temporary.title",
     [scopedPermissionModule("hr", "payPlan")]: "hr:payplan.title",
     [scopedPermissionModule("hr", "payer")]: "hr:payer.title",
     [scopedPermissionModule("hr", "indicator")]: "hr:performance.indicators",
@@ -40,6 +41,12 @@ export const hrFrontendPlugin: FrontendPlugin = {
     [scopedPermissionModule("hr", "service")]: "hr:selfService.desk",
   },
   permissionActions: {
+    "hr.temporaryWorker.list": "hr:temporary.title",
+    "hr.temporaryWorker.get": "hr:temporary.get",
+    "hr.temporaryWorker.create": "hr:temporary.create",
+    "hr.temporaryWorker.update": "hr:temporary.update",
+    "hr.temporaryWorker.end": "hr:temporary.end",
+    "hr.temporaryWorker.export": "hr:temporary.export",
     "hr.salary.list": "hr:salary.permissions.list",
     "hr.salary.get": "hr:salary.permissions.get",
     "hr.salary.context": "hr:salary.permissions.context",

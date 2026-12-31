@@ -24,7 +24,12 @@ const dateKeys = new Set([
   "issued",
   "expires",
 ]);
-const multiline = new Set(["note", "materialNotes", "responsibility"]);
+const multiline = new Set([
+  "note",
+  "materialNotes",
+  "responsibility",
+  "description",
+]);
 const lockedKeys = new Set(["mobile", "name", "employeeNo"]);
 const inputKind: Record<string, string> = {
   mobile: "tel",

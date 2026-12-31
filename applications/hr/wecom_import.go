@@ -55,7 +55,7 @@ func (p Plugin) PlanDirectoryEmployees(ctx context.Context, db dbgen.DBTX, users
  ELSE 'create' END
  FROM unnest($2::text[], $3::bigint[]) WITH ORDINALITY AS u(userid, account_id, pos)
  LEFT JOIN hr_employees existing ON existing.tenant_id=$1 AND existing.account_id=u.account_id
- LEFT JOIN hr_employees occupied ON occupied.tenant_id=$1 AND lower(occupied.employee_no)=lower(u.userid)
+ LEFT JOIN hr_person_numbers occupied ON occupied.tenant_id=$1 AND lower(occupied.employee_no)=lower(u.userid)
  ORDER BY pos`, scope.tenant, users, linked)
 	if err != nil {
 		return nil, err
@@ -85,10 +85,16 @@ func (p Plugin) CreateDirectoryEmployees(ctx context.Context, tx pgx.Tx, corp st
        AND d.id=w.main_department_id AND d.status='active'))
  ORDER BY w.account_id
  ON CONFLICT DO NOTHING RETURNING id`, scope.tenant, corp, users, scope.actor, scope.org)
+	if numberOccupied(err) {
+		return nil, c.Invalid("wecomImportStale", "digest", "")
+	}
 	if err != nil {
 		return nil, err
 	}
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if numberOccupied(err) {
+		return nil, c.Invalid("wecomImportStale", "digest", "")
+	}
 	if err != nil {
 		return nil, err
 	}

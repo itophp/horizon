@@ -18,29 +18,30 @@ import (
 
 // Server lists the identity service endpoint HTTP handlers.
 type Server struct {
-	Mounts                 []*MountPoint
-	SamlCallback           http.Handler
-	CompleteSaml           http.Handler
-	FederationProviders    http.Handler
-	StartFederation        http.Handler
-	CompleteFederation     http.Handler
-	TemporaryAccess        http.Handler
-	RequestTemporaryAccess http.Handler
-	ReviewTemporaryAccess  http.Handler
-	CancelTemporaryAccess  http.Handler
-	RevokeTemporaryAccess  http.Handler
-	ListSignInIdentities   http.Handler
-	SelectSignInIdentity   http.Handler
-	RedeemSignInInvitation http.Handler
-	Login                  http.Handler
-	RequestRegistration    http.Handler
-	CompleteRegistration   http.Handler
-	RequestPasswordReset   http.Handler
-	CompletePasswordReset  http.Handler
-	Me                     http.Handler
-	Logout                 http.Handler
-	RefreshSession         http.Handler
-	Snapshot               http.Handler
+	Mounts                         []*MountPoint
+	SamlCallback                   http.Handler
+	CompleteSaml                   http.Handler
+	FederationProviders            http.Handler
+	StartFederation                http.Handler
+	CompleteFederation             http.Handler
+	CompleteFederationSecondFactor http.Handler
+	TemporaryAccess                http.Handler
+	RequestTemporaryAccess         http.Handler
+	ReviewTemporaryAccess          http.Handler
+	CancelTemporaryAccess          http.Handler
+	RevokeTemporaryAccess          http.Handler
+	ListSignInIdentities           http.Handler
+	SelectSignInIdentity           http.Handler
+	RedeemSignInInvitation         http.Handler
+	Login                          http.Handler
+	RequestRegistration            http.Handler
+	CompleteRegistration           http.Handler
+	RequestPasswordReset           http.Handler
+	CompletePasswordReset          http.Handler
+	Me                             http.Handler
+	Logout                         http.Handler
+	RefreshSession                 http.Handler
+	Snapshot                       http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -75,6 +76,7 @@ func New(
 			{"FederationProviders", "GET", "/api/auth/federation/providers"},
 			{"StartFederation", "POST", "/api/auth/federation/start"},
 			{"CompleteFederation", "POST", "/api/auth/federation/complete"},
+			{"CompleteFederationSecondFactor", "POST", "/api/auth/federation/second-factor"},
 			{"TemporaryAccess", "GET", "/api/admin/temporary-access"},
 			{"RequestTemporaryAccess", "POST", "/api/admin/temporary-access"},
 			{"ReviewTemporaryAccess", "POST", "/api/admin/temporary-access/{id}/review"},
@@ -93,28 +95,29 @@ func New(
 			{"RefreshSession", "POST", "/api/auth/session/refresh"},
 			{"Snapshot", "GET", "/api/admin/snapshot"},
 		},
-		SamlCallback:           NewSamlCallbackHandler(e.SamlCallback, mux, decoder, encoder, errhandler, formatter),
-		CompleteSaml:           NewCompleteSamlHandler(e.CompleteSaml, mux, decoder, encoder, errhandler, formatter),
-		FederationProviders:    NewFederationProvidersHandler(e.FederationProviders, mux, decoder, encoder, errhandler, formatter),
-		StartFederation:        NewStartFederationHandler(e.StartFederation, mux, decoder, encoder, errhandler, formatter),
-		CompleteFederation:     NewCompleteFederationHandler(e.CompleteFederation, mux, decoder, encoder, errhandler, formatter),
-		TemporaryAccess:        NewTemporaryAccessHandler(e.TemporaryAccess, mux, decoder, encoder, errhandler, formatter),
-		RequestTemporaryAccess: NewRequestTemporaryAccessHandler(e.RequestTemporaryAccess, mux, decoder, encoder, errhandler, formatter),
-		ReviewTemporaryAccess:  NewReviewTemporaryAccessHandler(e.ReviewTemporaryAccess, mux, decoder, encoder, errhandler, formatter),
-		CancelTemporaryAccess:  NewCancelTemporaryAccessHandler(e.CancelTemporaryAccess, mux, decoder, encoder, errhandler, formatter),
-		RevokeTemporaryAccess:  NewRevokeTemporaryAccessHandler(e.RevokeTemporaryAccess, mux, decoder, encoder, errhandler, formatter),
-		ListSignInIdentities:   NewListSignInIdentitiesHandler(e.ListSignInIdentities, mux, decoder, encoder, errhandler, formatter),
-		SelectSignInIdentity:   NewSelectSignInIdentityHandler(e.SelectSignInIdentity, mux, decoder, encoder, errhandler, formatter),
-		RedeemSignInInvitation: NewRedeemSignInInvitationHandler(e.RedeemSignInInvitation, mux, decoder, encoder, errhandler, formatter),
-		Login:                  NewLoginHandler(e.Login, mux, decoder, encoder, errhandler, formatter),
-		RequestRegistration:    NewRequestRegistrationHandler(e.RequestRegistration, mux, decoder, encoder, errhandler, formatter),
-		CompleteRegistration:   NewCompleteRegistrationHandler(e.CompleteRegistration, mux, decoder, encoder, errhandler, formatter),
-		RequestPasswordReset:   NewRequestPasswordResetHandler(e.RequestPasswordReset, mux, decoder, encoder, errhandler, formatter),
-		CompletePasswordReset:  NewCompletePasswordResetHandler(e.CompletePasswordReset, mux, decoder, encoder, errhandler, formatter),
-		Me:                     NewMeHandler(e.Me, mux, decoder, encoder, errhandler, formatter),
-		Logout:                 NewLogoutHandler(e.Logout, mux, decoder, encoder, errhandler, formatter),
-		RefreshSession:         NewRefreshSessionHandler(e.RefreshSession, mux, decoder, encoder, errhandler, formatter),
-		Snapshot:               NewSnapshotHandler(e.Snapshot, mux, decoder, encoder, errhandler, formatter),
+		SamlCallback:                   NewSamlCallbackHandler(e.SamlCallback, mux, decoder, encoder, errhandler, formatter),
+		CompleteSaml:                   NewCompleteSamlHandler(e.CompleteSaml, mux, decoder, encoder, errhandler, formatter),
+		FederationProviders:            NewFederationProvidersHandler(e.FederationProviders, mux, decoder, encoder, errhandler, formatter),
+		StartFederation:                NewStartFederationHandler(e.StartFederation, mux, decoder, encoder, errhandler, formatter),
+		CompleteFederation:             NewCompleteFederationHandler(e.CompleteFederation, mux, decoder, encoder, errhandler, formatter),
+		CompleteFederationSecondFactor: NewCompleteFederationSecondFactorHandler(e.CompleteFederationSecondFactor, mux, decoder, encoder, errhandler, formatter),
+		TemporaryAccess:                NewTemporaryAccessHandler(e.TemporaryAccess, mux, decoder, encoder, errhandler, formatter),
+		RequestTemporaryAccess:         NewRequestTemporaryAccessHandler(e.RequestTemporaryAccess, mux, decoder, encoder, errhandler, formatter),
+		ReviewTemporaryAccess:          NewReviewTemporaryAccessHandler(e.ReviewTemporaryAccess, mux, decoder, encoder, errhandler, formatter),
+		CancelTemporaryAccess:          NewCancelTemporaryAccessHandler(e.CancelTemporaryAccess, mux, decoder, encoder, errhandler, formatter),
+		RevokeTemporaryAccess:          NewRevokeTemporaryAccessHandler(e.RevokeTemporaryAccess, mux, decoder, encoder, errhandler, formatter),
+		ListSignInIdentities:           NewListSignInIdentitiesHandler(e.ListSignInIdentities, mux, decoder, encoder, errhandler, formatter),
+		SelectSignInIdentity:           NewSelectSignInIdentityHandler(e.SelectSignInIdentity, mux, decoder, encoder, errhandler, formatter),
+		RedeemSignInInvitation:         NewRedeemSignInInvitationHandler(e.RedeemSignInInvitation, mux, decoder, encoder, errhandler, formatter),
+		Login:                          NewLoginHandler(e.Login, mux, decoder, encoder, errhandler, formatter),
+		RequestRegistration:            NewRequestRegistrationHandler(e.RequestRegistration, mux, decoder, encoder, errhandler, formatter),
+		CompleteRegistration:           NewCompleteRegistrationHandler(e.CompleteRegistration, mux, decoder, encoder, errhandler, formatter),
+		RequestPasswordReset:           NewRequestPasswordResetHandler(e.RequestPasswordReset, mux, decoder, encoder, errhandler, formatter),
+		CompletePasswordReset:          NewCompletePasswordResetHandler(e.CompletePasswordReset, mux, decoder, encoder, errhandler, formatter),
+		Me:                             NewMeHandler(e.Me, mux, decoder, encoder, errhandler, formatter),
+		Logout:                         NewLogoutHandler(e.Logout, mux, decoder, encoder, errhandler, formatter),
+		RefreshSession:                 NewRefreshSessionHandler(e.RefreshSession, mux, decoder, encoder, errhandler, formatter),
+		Snapshot:                       NewSnapshotHandler(e.Snapshot, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -128,6 +131,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.FederationProviders = m(s.FederationProviders)
 	s.StartFederation = m(s.StartFederation)
 	s.CompleteFederation = m(s.CompleteFederation)
+	s.CompleteFederationSecondFactor = m(s.CompleteFederationSecondFactor)
 	s.TemporaryAccess = m(s.TemporaryAccess)
 	s.RequestTemporaryAccess = m(s.RequestTemporaryAccess)
 	s.ReviewTemporaryAccess = m(s.ReviewTemporaryAccess)
@@ -157,6 +161,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountFederationProvidersHandler(mux, h.FederationProviders)
 	MountStartFederationHandler(mux, h.StartFederation)
 	MountCompleteFederationHandler(mux, h.CompleteFederation)
+	MountCompleteFederationSecondFactorHandler(mux, h.CompleteFederationSecondFactor)
 	MountTemporaryAccessHandler(mux, h.TemporaryAccess)
 	MountRequestTemporaryAccessHandler(mux, h.RequestTemporaryAccess)
 	MountReviewTemporaryAccessHandler(mux, h.ReviewTemporaryAccess)
@@ -416,6 +421,60 @@ func NewCompleteFederationHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "complete_federation")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "identity")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountCompleteFederationSecondFactorHandler configures the mux to serve the
+// "identity" service "complete_federation_second_factor" endpoint.
+func MountCompleteFederationSecondFactorHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/api/auth/federation/second-factor", f)
+}
+
+// NewCompleteFederationSecondFactorHandler creates a HTTP handler which loads
+// the HTTP request and calls the "identity" service
+// "complete_federation_second_factor" endpoint.
+func NewCompleteFederationSecondFactorHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeCompleteFederationSecondFactorRequest(mux, decoder)
+		encodeResponse = EncodeCompleteFederationSecondFactorResponse(encoder)
+		encodeError    = EncodeCompleteFederationSecondFactorError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "complete_federation_second_factor")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "identity")
 		payload, err := decodeRequest(r)
 		if err != nil {

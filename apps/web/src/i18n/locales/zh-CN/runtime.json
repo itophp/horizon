@@ -44,7 +44,7 @@
     "sourceText": "生成要求",
     "generate": "AI 生成",
     "attachment": "参考文件",
-    "attachmentHint": "支持 1 个 PNG、JPEG、WebP、Word（.docx）、Excel（.xlsx）或 PDF 文件，最大 2 MB。",
+    "attachmentHint": "支持 1 个 PNG、JPEG、WebP、Word（.docx）、Excel（.xlsx）或 PDF 文件，最大 2 MiB。PDF 会逐页转成图片发送，需使用多模态模型。",
     "removeAttachment": "移除文件",
     "attachmentInvalid": "文件格式不受支持、内容为空、超出限制或无法读取。",
     "generated": "已生成并回填到草稿。",

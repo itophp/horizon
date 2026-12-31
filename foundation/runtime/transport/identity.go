@@ -150,6 +150,7 @@ func mountIdentity(mux goahttp.Muxer, service *identity.Service, authentication 
 		}
 		if r.URL.Path == "/api/auth/login" || r.Method == http.MethodPost &&
 			(r.URL.Path == "/api/auth/federation/start" || r.URL.Path == "/api/auth/federation/complete" || r.URL.Path == "/api/auth/federation/saml/complete" ||
+				r.URL.Path == "/api/auth/federation/second-factor" ||
 				r.URL.Path == "/api/auth/password-reset/request" || r.URL.Path == "/api/auth/password-reset/complete" ||
 				r.URL.Path == "/api/auth/registration/request" || r.URL.Path == "/api/auth/registration/complete") {
 			if !limiter.allow(r.RemoteAddr) {

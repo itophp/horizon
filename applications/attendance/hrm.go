@@ -5,34 +5,46 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"horizon/applications/attendance/port"
 	c "horizon/foundation/kernel/capability/contracts"
 	"horizon/internal/repository/dbgen"
 )
 
-// The integration owner exposes this read-only view in the application schema.
-// It maps the upstream employee identity to the effective local employee number
-// at punched_at. No API caller can specify a DSN, table, mapping or punch.
-const hrmView = "attendance_hrm_punch_feed_v1"
+const hrmConnection = "legacyhrm.att_log"
+
+type hrmEmployee struct {
+	ID              int64
+	No, From, Until string
+}
 
 type hrmSnapshot struct {
 	Tenant, From, Until, Zone string
 	Org, Actor                int64
+	People                    []hrmEmployee
 	Lines                     []intakeLine
+	StartedAt                 time.Time
 }
 
-func (p Plugin) syncHRM(ctx context.Context, in c.Input) (c.Output, error) {
-	snap, err := p.child(ctx, hrmFetchName, in)
-	if err != nil {
-		return c.Output{}, err
+func hrmRoster(people []port.Person, from, until string) ([]hrmEmployee, error) {
+	roster := make([]hrmEmployee, 0, len(people))
+	seen := map[string]bool{}
+	for _, employee := range people {
+		no := employee.EmployeeNo
+		if strings.TrimSpace(no) == "" || seen[no] {
+			return nil, c.Invalid("attendanceHRMEmployee", "", "")
+		}
+		seen[no] = true
+		end := until
+		if employee.End != "" {
+			end = min(until, employee.End)
+		}
+		roster = append(roster, hrmEmployee{employee.ID, no, max(from, employee.Start), end})
 	}
-	data, err := p.child(ctx, hrmRecordName, snap)
-	if err != nil {
-		return c.Output{}, err
-	}
-	return batchOutput(data, "attendance.hrm.synchronized"), nil
+	return roster, nil
 }
 
 func (p Plugin) fetchHRM(ctx context.Context, in c.Input) (c.Output, error) {
@@ -44,51 +56,101 @@ func (p Plugin) fetchHRM(ctx context.Context, in c.Input) (c.Output, error) {
 	if err != nil {
 		return c.Output{}, err
 	}
-	from, end, err := b.window()
+	people, err := p.People.List(ctx, p.Core.Pool, s.tenant, s.org, b.from, b.until)
 	if err != nil {
 		return c.Output{}, err
 	}
-	snap := hrmSnapshot{Tenant: s.tenant, Org: s.org, Actor: s.actor, Zone: b.zone.String(), From: b.from, Until: b.until, Lines: []intakeLine{}}
-	err = pgx.BeginTxFunc(ctx, p.Core.Pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		var schema string
-		if err := tx.QueryRow(ctx, `SELECT n.nspname FROM pg_catalog.pg_class c
- JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
- WHERE n.nspname=current_schema() AND c.relname=$1 AND c.relkind='v'`, hrmView).Scan(&schema); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `SELECT coalesce(employee_no,''),hrm_employee_id,device_id,source_no,punched_at,direction
- FROM `+pgx.Identifier{schema, hrmView}.Sanitize()+`
- WHERE tenant_id=$1 AND organization_id=$2 AND punched_at >= $3 AND punched_at < $4
- ORDER BY punched_at,device_id,source_no,hrm_employee_id`, s.tenant, s.org, from, end)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var at time.Time
-			var r intakeLine
-			if err := rows.Scan(&r.EmployeeNo, &r.PersonNo, &r.DeviceID, &r.SourceNo, &at, &r.Direction); err != nil {
-				return err
-			}
-			r.Line = len(snap.Lines) + 1
-			r.PunchedAt = at.In(b.zone).Format(time.RFC3339Nano)
-			r.SourceType = "hrm"
-			r.validateHRM()
-			snap.Lines = append(snap.Lines, r)
-		}
-		return rows.Err()
-	})
+	roster, err := hrmRoster(people, b.from, b.until)
 	if err != nil {
-		if ctx.Err() != nil {
-			return c.Output{}, ctx.Err()
-		}
-		return c.Output{}, c.Invalid("attendanceHRMRead", "", "")
+		return c.Output{}, err
 	}
+	snap := hrmSnapshot{Tenant: s.tenant, Org: s.org, Actor: s.actor, Zone: b.zone.String(), From: b.from, Until: b.until, People: roster, Lines: []intakeLine{}}
 	body, err := json.Marshal(snap)
 	if err != nil {
 		return c.Output{}, err
 	}
 	return c.Output{Data: object{"snapshot": string(body)}}, nil
+}
+
+func (p Plugin) syncHRM(ctx context.Context, in c.Input) (c.Output, error) {
+	input, err := p.child(ctx, hrmFetchName, in)
+	if err != nil {
+		return c.Output{}, err
+	}
+	var snap hrmSnapshot
+	if err = json.Unmarshal([]byte(str(input, "snapshot")), &snap); err != nil {
+		return c.Output{}, err
+	}
+	zone, err := time.LoadLocation(snap.Zone)
+	if err != nil {
+		return c.Output{}, err
+	}
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return c.Output{}, err
+	}
+
+	// Keep the in-flight HTTP requests bounded and assign stable batch line numbers
+	// independently of the order in which employees finish.
+	snap.StartedAt = time.Now()
+	for chunk := range slices.Chunk(snap.People, 4) {
+		lines := make([][]intakeLine, len(chunk))
+		failures := make([]error, len(chunk))
+		var group sync.WaitGroup
+		for i, employee := range chunk {
+			group.Go(func() {
+				lines[i], failures[i] = p.readEmployeeLogs(ctx, employee, zone, shanghai)
+			})
+		}
+		group.Wait()
+		for i, rows := range lines {
+			if failures[i] != nil {
+				return c.Output{}, failures[i]
+			}
+			for _, line := range rows {
+				line.Line = len(snap.Lines) + 1
+				snap.Lines = append(snap.Lines, line)
+			}
+		}
+	}
+	body, err := json.Marshal(snap)
+	if err != nil {
+		return c.Output{}, err
+	}
+	data, err := p.child(ctx, hrmRecordName, object{"snapshot": string(body)})
+	if err != nil {
+		return c.Output{}, err
+	}
+	return batchOutput(data, "attendance.hrm.synchronized"), nil
+}
+
+func (p Plugin) readEmployeeLogs(ctx context.Context, e hrmEmployee, zone, shanghai *time.Location) ([]intakeLine, error) {
+	first, end, err := (intakeBatch{from: e.From, until: e.Until, zone: zone}).window()
+	if err != nil {
+		return nil, err
+	}
+	input := object{"no": e.No, "startTime": first.In(shanghai).Format(time.DateTime), "endTime": end.Add(-time.Second).In(shanghai).Format(time.DateTime)}
+	data, err := p.invoke(ctx, hrmListName, input, "")
+	if err != nil {
+		return nil, err
+	}
+	var result struct {
+		Items []struct {
+			ID, EmployeeNo, DeviceSN, Verify, WorkCode string
+			PunchedAt                                  time.Time
+		}
+	}
+	if err = c.Bind(data, &result); err != nil {
+		return nil, err
+	}
+	lines := make([]intakeLine, 0, len(result.Items))
+	for _, v := range result.Items {
+		r := intakeLine{EmployeeNo: e.No, PersonNo: v.EmployeeNo, DeviceID: v.DeviceSN, SourceNo: v.ID, SourceType: "hrm", Direction: "unknown",
+			PunchedAt: v.PunchedAt.In(zone).Format(time.RFC3339Nano), Detail: checkinDetail{Verify: v.Verify, WorkCode: v.WorkCode}}
+		r.validateHRM()
+		lines = append(lines, r)
+	}
+	return lines, nil
 }
 
 func (r *intakeLine) validateHRM() {
@@ -114,6 +176,11 @@ func (p Plugin) recordHRM(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output,
 	if err != nil {
 		return c.Output{}, err
 	}
+	// Recheck source access at commit, including windows with no employees
+	// where there was no individual query to enforce the read permission.
+	if _, _, err := p.Core.Identity.Authorize(ctx, hrmListName, false); err != nil {
+		return c.Output{}, err
+	}
 	var snap hrmSnapshot
 	if err := json.Unmarshal([]byte(str(in, "snapshot")), &snap); err != nil {
 		return c.Output{}, err
@@ -131,10 +198,22 @@ func (p Plugin) recordHRM(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output,
 	if zone.String() != snap.Zone {
 		return c.Output{}, c.Problem("conflict")
 	}
-	b := intakeBatch{source: "device", connection: hrmView, from: snap.From, until: snap.Until, zone: zone, lines: snap.Lines}
+	b := intakeBatch{source: "device", connection: hrmConnection, from: snap.From, until: snap.Until, zone: zone, lines: snap.Lines}
 	people, err := p.People.List(ctx, tx, s.tenant, s.org, b.from, b.until)
 	if err != nil {
 		return c.Output{}, err
+	}
+	roster, err := hrmRoster(people, b.from, b.until)
+	if err != nil {
+		return c.Output{}, err
+	}
+	if !slices.Equal(roster, snap.People) {
+		return c.Output{}, c.Problem("conflict")
+	}
+	// A batch read before midnight cannot attest to the completed day.
+	started := snap.StartedAt.In(zone).Format(time.DateOnly)
+	if b.until >= started && time.Now().In(zone).Format(time.DateOnly) != started {
+		return c.Output{}, c.Invalid("attendanceHRMMidnight", "", "")
 	}
 	devices := []string{}
 	for _, r := range b.lines {
@@ -172,7 +251,7 @@ func coverageForDates(ctx context.Context, db dbgen.DBTX, s access, from, until 
  ORDER BY g.day,b.source,b.id DESC
  )
  SELECT day::text FROM latest GROUP BY day HAVING count(*)=2 AND count(distinct timezone)=1
- AND bool_and(errors=0 AND conflicts=0 AND committed_at>=((day+1)::timestamp AT TIME ZONE timezone))`, s.tenant, s.org, from, until, hrmView)
+ AND bool_and(errors=0 AND conflicts=0 AND committed_at>=((day+1)::timestamp AT TIME ZONE timezone))`, s.tenant, s.org, from, until, hrmConnection)
 	if err != nil {
 		return nil, err
 	}

@@ -6,7 +6,7 @@
   "receipt": " Created {{employees}} employee records. Created {{departmentsCreated}} departments and updated {{departmentsUpdated}}. Created {{created}} accounts and updated {{updated}}. Added {{added}} assignments and removed {{removed}}.",
   "sync": "WeCom sync",
   "review": "WeCom directory preview",
-  "description": "Start sync refreshes the snapshot only. Confirm import updates departments, accounts and assignments and creates missing employee records using the WeCom UserID as the employee number. Existing employee records stay unchanged. Complete the start date and other details in the employee roster. New accounts use a lowercase UserID and need an administrator to reset the password and assign roles.",
+  "description": "Start sync refreshes the snapshot only. Confirm import updates departments, accounts and assignments and creates missing employee records using the WeCom UserID as the employee number. Existing employee records stay unchanged. Complete the start date and other details in the employee roster. New accounts use a lowercase UserID and have no roles. Active linked accounts can sign in directly with WeCom. Password sign-in requires a password reset.",
   "employee": "Employee record",
   "employees": {
     "departed": "Departed employee. Check the WeCom member.",

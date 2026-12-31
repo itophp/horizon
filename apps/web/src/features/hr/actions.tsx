@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { DirectoryReference } from "@/features/application-runtime/protocol/directory-reference";
 import { EditorDialog, ErrorBanner } from "@/features/identity/shared";
+import { cancellationTarget, CancelOnboarding } from "./cancel-onboarding";
 import { NewHire } from "./new-hire";
 import { type RuntimeProps, useHR, useScopeKey } from "./runtime";
 
@@ -57,6 +58,22 @@ function Intake(props: RuntimeProps) {
   const canTemplate =
     api.can("template", "hr.template.create") &&
     api.permissions.includes("approval.template.create");
+  const target = cancellationTarget.safeParse(
+    props.dataMap?._onboardingCancellation,
+  ).data;
+  if (target && api.can("cancel", "hr.onboarding.cancel")) {
+    return (
+      <CancelOnboarding
+        key={target.id}
+        api={api}
+        target={target}
+        close={() => {
+          api.clear();
+          void api.emit("dismiss", {});
+        }}
+      />
+    );
+  }
   if (!canCreate && !canTemplate) return null;
   return (
     <div className="flex flex-wrap gap-2">

@@ -16,28 +16,29 @@ import (
 
 // Endpoints wraps the "identity" service endpoints.
 type Endpoints struct {
-	SamlCallback           goa.Endpoint
-	CompleteSaml           goa.Endpoint
-	FederationProviders    goa.Endpoint
-	StartFederation        goa.Endpoint
-	CompleteFederation     goa.Endpoint
-	TemporaryAccess        goa.Endpoint
-	RequestTemporaryAccess goa.Endpoint
-	ReviewTemporaryAccess  goa.Endpoint
-	CancelTemporaryAccess  goa.Endpoint
-	RevokeTemporaryAccess  goa.Endpoint
-	ListSignInIdentities   goa.Endpoint
-	SelectSignInIdentity   goa.Endpoint
-	RedeemSignInInvitation goa.Endpoint
-	Login                  goa.Endpoint
-	RequestRegistration    goa.Endpoint
-	CompleteRegistration   goa.Endpoint
-	RequestPasswordReset   goa.Endpoint
-	CompletePasswordReset  goa.Endpoint
-	Me                     goa.Endpoint
-	Logout                 goa.Endpoint
-	RefreshSession         goa.Endpoint
-	Snapshot               goa.Endpoint
+	SamlCallback                   goa.Endpoint
+	CompleteSaml                   goa.Endpoint
+	FederationProviders            goa.Endpoint
+	StartFederation                goa.Endpoint
+	CompleteFederation             goa.Endpoint
+	CompleteFederationSecondFactor goa.Endpoint
+	TemporaryAccess                goa.Endpoint
+	RequestTemporaryAccess         goa.Endpoint
+	ReviewTemporaryAccess          goa.Endpoint
+	CancelTemporaryAccess          goa.Endpoint
+	RevokeTemporaryAccess          goa.Endpoint
+	ListSignInIdentities           goa.Endpoint
+	SelectSignInIdentity           goa.Endpoint
+	RedeemSignInInvitation         goa.Endpoint
+	Login                          goa.Endpoint
+	RequestRegistration            goa.Endpoint
+	CompleteRegistration           goa.Endpoint
+	RequestPasswordReset           goa.Endpoint
+	CompletePasswordReset          goa.Endpoint
+	Me                             goa.Endpoint
+	Logout                         goa.Endpoint
+	RefreshSession                 goa.Endpoint
+	Snapshot                       goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "identity" service with endpoints.
@@ -45,28 +46,29 @@ func NewEndpoints(s Service) *Endpoints {
 	// Casting service to Auther interface
 	a := s.(Auther)
 	return &Endpoints{
-		SamlCallback:           NewSamlCallbackEndpoint(s),
-		CompleteSaml:           NewCompleteSamlEndpoint(s),
-		FederationProviders:    NewFederationProvidersEndpoint(s),
-		StartFederation:        NewStartFederationEndpoint(s),
-		CompleteFederation:     NewCompleteFederationEndpoint(s),
-		TemporaryAccess:        NewTemporaryAccessEndpoint(s, a.APIKeyAuth),
-		RequestTemporaryAccess: NewRequestTemporaryAccessEndpoint(s, a.APIKeyAuth),
-		ReviewTemporaryAccess:  NewReviewTemporaryAccessEndpoint(s, a.APIKeyAuth),
-		CancelTemporaryAccess:  NewCancelTemporaryAccessEndpoint(s, a.APIKeyAuth),
-		RevokeTemporaryAccess:  NewRevokeTemporaryAccessEndpoint(s, a.APIKeyAuth),
-		ListSignInIdentities:   NewListSignInIdentitiesEndpoint(s, a.APIKeyAuth),
-		SelectSignInIdentity:   NewSelectSignInIdentityEndpoint(s, a.APIKeyAuth),
-		RedeemSignInInvitation: NewRedeemSignInInvitationEndpoint(s, a.APIKeyAuth),
-		Login:                  NewLoginEndpoint(s),
-		RequestRegistration:    NewRequestRegistrationEndpoint(s),
-		CompleteRegistration:   NewCompleteRegistrationEndpoint(s),
-		RequestPasswordReset:   NewRequestPasswordResetEndpoint(s),
-		CompletePasswordReset:  NewCompletePasswordResetEndpoint(s),
-		Me:                     NewMeEndpoint(s, a.APIKeyAuth),
-		Logout:                 NewLogoutEndpoint(s, a.APIKeyAuth),
-		RefreshSession:         NewRefreshSessionEndpoint(s, a.APIKeyAuth),
-		Snapshot:               NewSnapshotEndpoint(s, a.APIKeyAuth),
+		SamlCallback:                   NewSamlCallbackEndpoint(s),
+		CompleteSaml:                   NewCompleteSamlEndpoint(s),
+		FederationProviders:            NewFederationProvidersEndpoint(s),
+		StartFederation:                NewStartFederationEndpoint(s),
+		CompleteFederation:             NewCompleteFederationEndpoint(s),
+		CompleteFederationSecondFactor: NewCompleteFederationSecondFactorEndpoint(s),
+		TemporaryAccess:                NewTemporaryAccessEndpoint(s, a.APIKeyAuth),
+		RequestTemporaryAccess:         NewRequestTemporaryAccessEndpoint(s, a.APIKeyAuth),
+		ReviewTemporaryAccess:          NewReviewTemporaryAccessEndpoint(s, a.APIKeyAuth),
+		CancelTemporaryAccess:          NewCancelTemporaryAccessEndpoint(s, a.APIKeyAuth),
+		RevokeTemporaryAccess:          NewRevokeTemporaryAccessEndpoint(s, a.APIKeyAuth),
+		ListSignInIdentities:           NewListSignInIdentitiesEndpoint(s, a.APIKeyAuth),
+		SelectSignInIdentity:           NewSelectSignInIdentityEndpoint(s, a.APIKeyAuth),
+		RedeemSignInInvitation:         NewRedeemSignInInvitationEndpoint(s, a.APIKeyAuth),
+		Login:                          NewLoginEndpoint(s),
+		RequestRegistration:            NewRequestRegistrationEndpoint(s),
+		CompleteRegistration:           NewCompleteRegistrationEndpoint(s),
+		RequestPasswordReset:           NewRequestPasswordResetEndpoint(s),
+		CompletePasswordReset:          NewCompletePasswordResetEndpoint(s),
+		Me:                             NewMeEndpoint(s, a.APIKeyAuth),
+		Logout:                         NewLogoutEndpoint(s, a.APIKeyAuth),
+		RefreshSession:                 NewRefreshSessionEndpoint(s, a.APIKeyAuth),
+		Snapshot:                       NewSnapshotEndpoint(s, a.APIKeyAuth),
 	}
 }
 
@@ -77,6 +79,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.FederationProviders = m(e.FederationProviders)
 	e.StartFederation = m(e.StartFederation)
 	e.CompleteFederation = m(e.CompleteFederation)
+	e.CompleteFederationSecondFactor = m(e.CompleteFederationSecondFactor)
 	e.TemporaryAccess = m(e.TemporaryAccess)
 	e.RequestTemporaryAccess = m(e.RequestTemporaryAccess)
 	e.ReviewTemporaryAccess = m(e.ReviewTemporaryAccess)
@@ -137,6 +140,15 @@ func NewCompleteFederationEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*CompleteFederationPayload)
 		return s.CompleteFederation(ctx, p)
+	}
+}
+
+// NewCompleteFederationSecondFactorEndpoint returns an endpoint function that
+// calls the method "complete_federation_second_factor" of service "identity".
+func NewCompleteFederationSecondFactorEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CompleteFederationSecondFactorPayload)
+		return s.CompleteFederationSecondFactor(ctx, p)
 	}
 }
 

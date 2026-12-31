@@ -12,6 +12,7 @@ import {
   RequireSession,
 } from "@/features/identity/session-boundary";
 import { LoginPage } from "./login";
+import { WeComLogin } from "./wecom-login";
 import "./i18n";
 
 vi.mock("@/lib/capabilities", async (original) => ({
@@ -31,6 +32,7 @@ const profile: SessionProfile = {
   },
 };
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -44,6 +46,11 @@ function renderLogin(path: string, returnTo?: string) {
         element: <AuthBoundary />,
         children: [
           { path: "/login", element: <LoginPage /> },
+          { path: "/login/wecom", element: <WeComLogin key="start" /> },
+          {
+            path: "/login/wecom/callback",
+            element: <WeComLogin key="callback" callback />,
+          },
           { path: "/sign-in/:application", element: <LoginPage /> },
           {
             element: <RequireSession />,
@@ -72,6 +79,133 @@ function renderLogin(path: string, returnTo?: string) {
   );
   return { client, router };
 }
+
+it.each([400, 429])(
+  "keeps the current session when WeCom start returns %i",
+  async (status) => {
+    await changeLanguage("en");
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
+      "wxwork/4.1",
+    );
+    const posts: unknown[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (url === "/api/auth/me") return Response.json(profile);
+      if (init.method === "POST")
+        posts.push([url, init.body && JSON.parse(String(init.body))]);
+      return Response.json(
+        { code: status === 429 ? "rate_limited" : "invalid" },
+        { status },
+      );
+    });
+    const { client } = renderLogin("/login/wecom");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      status === 429
+        ? "Too many sign-in attempts"
+        : "WeCom sign-in is unavailable",
+    );
+    expect(posts).toEqual([
+      [
+        "/api/auth/federation/start",
+        { providerId: "managed:wecom", purpose: "login" },
+      ],
+    ]);
+    client.clear();
+  },
+);
+
+it.each([
+  ["/approval/inbox/pending/42?q=Paris", "/approval/inbox/pending/42?q=Paris"],
+  ["//outside.invalid/approval", null],
+  ["/approval/%2e%2e/login", null],
+  ["/login/wecom", null],
+])(
+  "keeps only a mobile approval target when signing in from %s",
+  async (returnTo, expected) => {
+    await changeLanguage("en");
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
+      "wxwork/4.1",
+    );
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url === "/api/public/branding") return Response.json({ entries: [] });
+      if (url.endsWith("/providers")) return Response.json([]);
+      return Response.json({ code: "unauthenticated" }, { status: 401 });
+    });
+    const { client, router } = renderLogin("/login", returnTo);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Sign in with WeCom" }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(router.state.location.pathname).toBe("/login/wecom");
+    expect(
+      new URLSearchParams(router.state.location.search).get("returnTo"),
+    ).toBe(expected);
+    client.clear();
+  },
+);
+
+it("keeps a normal browser outside the automatic WeCom exchange", async () => {
+  await changeLanguage("en");
+  const fetch = vi.fn(async () => Response.json({}, { status: 401 }));
+  vi.stubGlobal("fetch", fetch);
+  const { client } = renderLogin("/login/wecom");
+  expect(
+    await screen.findByText(/Open this app in the WeCom Workbench/),
+  ).toBeVisible();
+  expect(fetch).not.toHaveBeenCalledWith(
+    "/api/auth/federation/start",
+    expect.anything(),
+  );
+  client.clear();
+});
+
+it("cleans the WeCom callback and spends the code once even if the second factor fails", async () => {
+  await changeLanguage("en");
+  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("wxwork/4.1");
+  const state = "b".repeat(64);
+  const mfaState = "d".repeat(64);
+  const posts: unknown[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.startsWith("/api/auth/federation/"))
+      posts.push([url, JSON.parse(String(init.body))]);
+    if (url.endsWith("/complete")) return Response.json({ mfaState });
+    return Response.json({ code: "unauthenticated" }, { status: 401 });
+  });
+  const { client, router } = renderLogin(
+    "/login/wecom/callback?state=" + state + "&code=one-use",
+  );
+  const user = userEvent.setup();
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(router.state.location.search).toBe("");
+  await user.type(dialog.getByRole("textbox"), "123456{Enter}");
+  expect(
+    await screen.findByRole("button", { name: "Authorize again" }),
+  ).toBeVisible();
+  expect(posts).toEqual([
+    ["/api/auth/federation/complete", { state, code: "one-use" }],
+    [
+      "/api/auth/federation/second-factor",
+      { state: mfaState, mfaCode: "123456" },
+    ],
+  ]);
+  client.clear();
+});
+
+it("rejects duplicate callback arguments without exchanging them", async () => {
+  await changeLanguage("en");
+  vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("wxwork/4.1");
+  const fetch = vi.fn(async () => Response.json({}, { status: 401 }));
+  vi.stubGlobal("fetch", fetch);
+  const { client, router } = renderLogin(
+    "/login/wecom/callback?state=" + "a".repeat(64) + "&code=first&code=second",
+  );
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(router.state.location.search).toBe("");
+  expect(fetch).not.toHaveBeenCalledWith(
+    "/api/auth/federation/complete",
+    expect.anything(),
+  );
+  client.clear();
+});
 
 it("keeps mobile credentials and branding when switching languages and opening recovery", async () => {
   await changeLanguage("en");

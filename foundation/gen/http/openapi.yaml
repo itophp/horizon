@@ -1726,6 +1726,61 @@ paths:
             schemes:
                 - http
             security: []
+    /api/auth/federation/second-factor:
+        post:
+            tags:
+                - identity
+            summary: complete_federation_second_factor identity
+            description: Complete a browser-bound external sign-in challenge using a TOTP or recovery code.
+            operationId: identity#complete_federation_second_factor
+            parameters:
+                - name: Cookie
+                  in: header
+                  required: true
+                  type: string
+                  maxLength: 16384
+                - name: complete_federation_second_factor_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/IdentityCompleteFederationSecondFactorRequestBody'
+                    required:
+                        - state
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/FederationCompleteResult'
+                    headers:
+                        Set-Cookie:
+                            type: string
+                "401":
+                    description: 'unauthenticated: Unauthorized response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "429":
+                    description: 'rate_limited: Too Many Requests response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "500":
+                    description: 'internal: Internal Server Error response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "503":
+                    description: 'unavailable: Service Unavailable response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+            schemes:
+                - http
+            security: []
     /api/auth/federation/start:
         post:
             tags:
@@ -6669,10 +6724,16 @@ definitions:
             linkProof:
                 type: string
                 example: Amet temporibus omnis.
+            mfaState:
+                type: string
+                description: Browser-bound, single-use continuation for a required second factor.
+                example: 030ed1bb3f5abcc415f7ab61bbec2b4eb652791a47b0c95c8433481fab1934de
+                pattern: ^[a-f0-9]{64}$
             profile:
                 $ref: '#/definitions/SessionProfile'
         example:
             linkProof: Amet temporibus omnis.
+            mfaState: 030ed1bb3f5abcc415f7ab61bbec2b4eb652791a47b0c95c8433481fab1934de
             profile:
                 account:
                     id: 7076204146692097268
@@ -6786,6 +6847,28 @@ definitions:
         required:
             - state
             - code
+    IdentityCompleteFederationSecondFactorRequestBody:
+        title: IdentityCompleteFederationSecondFactorRequestBody
+        type: object
+        properties:
+            mfaCode:
+                type: string
+                example: "576560"
+                pattern: ^[0-9]{6}$
+            recoveryCode:
+                type: string
+                example: 740808a1ea1c92a7cd2a2a4ca0f54872
+                pattern: ^[a-f0-9]{32}$
+            state:
+                type: string
+                example: 7b372b903bc46e6576c250495dcf2b3fcd19510fbcf28d40e32da34a07b32d8b
+                pattern: ^[a-f0-9]{64}$
+        example:
+            mfaCode: "576560"
+            recoveryCode: 740808a1ea1c92a7cd2a2a4ca0f54872
+            state: 7b372b903bc46e6576c250495dcf2b3fcd19510fbcf28d40e32da34a07b32d8b
+        required:
+            - state
     IdentityCompletePasswordResetRequestBody:
         title: IdentityCompletePasswordResetRequestBody
         type: object
@@ -7111,8 +7194,8 @@ definitions:
         properties:
             providerId:
                 type: string
-                example: O
-                pattern: ^[a-zA-Z][a-zA-Z0-9_-]{0,39}$
+                example: managed:F
+                pattern: ^(managed:)?[a-zA-Z][a-zA-Z0-9_-]{0,39}$
             purpose:
                 type: string
                 example: link
@@ -7120,7 +7203,7 @@ definitions:
                     - login
                     - link
         example:
-            providerId: O
+            providerId: managed:F
             purpose: link
         required:
             - providerId

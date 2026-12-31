@@ -37,6 +37,10 @@ type Client struct {
 	// complete_federation endpoint.
 	CompleteFederationDoer goahttp.Doer
 
+	// CompleteFederationSecondFactor Doer is the HTTP client used to make requests
+	// to the complete_federation_second_factor endpoint.
+	CompleteFederationSecondFactorDoer goahttp.Doer
+
 	// TemporaryAccess Doer is the HTTP client used to make requests to the
 	// temporary_access endpoint.
 	TemporaryAccessDoer goahttp.Doer
@@ -122,33 +126,34 @@ func NewClient(
 	restoreBody bool,
 ) *Client {
 	return &Client{
-		SamlCallbackDoer:           doer,
-		CompleteSamlDoer:           doer,
-		FederationProvidersDoer:    doer,
-		StartFederationDoer:        doer,
-		CompleteFederationDoer:     doer,
-		TemporaryAccessDoer:        doer,
-		RequestTemporaryAccessDoer: doer,
-		ReviewTemporaryAccessDoer:  doer,
-		CancelTemporaryAccessDoer:  doer,
-		RevokeTemporaryAccessDoer:  doer,
-		ListSignInIdentitiesDoer:   doer,
-		SelectSignInIdentityDoer:   doer,
-		RedeemSignInInvitationDoer: doer,
-		LoginDoer:                  doer,
-		RequestRegistrationDoer:    doer,
-		CompleteRegistrationDoer:   doer,
-		RequestPasswordResetDoer:   doer,
-		CompletePasswordResetDoer:  doer,
-		MeDoer:                     doer,
-		LogoutDoer:                 doer,
-		RefreshSessionDoer:         doer,
-		SnapshotDoer:               doer,
-		RestoreResponseBody:        restoreBody,
-		scheme:                     scheme,
-		host:                       host,
-		decoder:                    dec,
-		encoder:                    enc,
+		SamlCallbackDoer:                   doer,
+		CompleteSamlDoer:                   doer,
+		FederationProvidersDoer:            doer,
+		StartFederationDoer:                doer,
+		CompleteFederationDoer:             doer,
+		CompleteFederationSecondFactorDoer: doer,
+		TemporaryAccessDoer:                doer,
+		RequestTemporaryAccessDoer:         doer,
+		ReviewTemporaryAccessDoer:          doer,
+		CancelTemporaryAccessDoer:          doer,
+		RevokeTemporaryAccessDoer:          doer,
+		ListSignInIdentitiesDoer:           doer,
+		SelectSignInIdentityDoer:           doer,
+		RedeemSignInInvitationDoer:         doer,
+		LoginDoer:                          doer,
+		RequestRegistrationDoer:            doer,
+		CompleteRegistrationDoer:           doer,
+		RequestPasswordResetDoer:           doer,
+		CompletePasswordResetDoer:          doer,
+		MeDoer:                             doer,
+		LogoutDoer:                         doer,
+		RefreshSessionDoer:                 doer,
+		SnapshotDoer:                       doer,
+		RestoreResponseBody:                restoreBody,
+		scheme:                             scheme,
+		host:                               host,
+		decoder:                            dec,
+		encoder:                            enc,
 	}
 }
 
@@ -262,6 +267,30 @@ func (c *Client) CompleteFederation() goa.Endpoint {
 		resp, err := c.CompleteFederationDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("identity", "complete_federation", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CompleteFederationSecondFactor returns an endpoint that makes HTTP requests
+// to the identity service complete_federation_second_factor server.
+func (c *Client) CompleteFederationSecondFactor() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCompleteFederationSecondFactorRequest(c.encoder)
+		decodeResponse = DecodeCompleteFederationSecondFactorResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCompleteFederationSecondFactorRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CompleteFederationSecondFactorDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("identity", "complete_federation_second_factor", err)
 		}
 		return decodeResponse(resp)
 	}

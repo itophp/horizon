@@ -3825,6 +3825,7 @@ paths:
                                 $ref: '#/components/schemas/FederationCompleteResult'
                             example:
                                 linkProof: Enim ea.
+                                mfaState: ac775f4e0f53eb8504d9fd0654852b09c7adecbec667086da5dda8c4b5335d9a
                                 profile:
                                     account:
                                         id: 7076204146692097268
@@ -4079,6 +4080,7 @@ paths:
                                 $ref: '#/components/schemas/FederationCompleteResult'
                             example:
                                 linkProof: Amet temporibus omnis.
+                                mfaState: 030ed1bb3f5abcc415f7ab61bbec2b4eb652791a47b0c95c8433481fab1934de
                                 profile:
                                     account:
                                         id: 7076204146692097268
@@ -4146,6 +4148,116 @@ paths:
                                     field: Voluptatem placeat quo.
                                     reason: Et eum rem amet.
             security: []
+    /api/auth/federation/second-factor:
+        post:
+            tags:
+                - identity
+            summary: complete_federation_second_factor identity
+            description: Complete a browser-bound external sign-in challenge using a TOTP or recovery code.
+            operationId: identity#complete_federation_second_factor
+            parameters:
+                - name: Cookie
+                  in: header
+                  required: true
+                  schema:
+                    type: string
+                    example: din
+                    maxLength: 16384
+                  example: din
+            requestBody:
+                description: Request body for complete_federation_second_factor.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CompleteFederationSecondFactorRequestBody'
+                        example:
+                            mfaCode: "576560"
+                            recoveryCode: 740808a1ea1c92a7cd2a2a4ca0f54872
+                            state: 7b372b903bc46e6576c250495dcf2b3fcd19510fbcf28d40e32da34a07b32d8b
+            responses:
+                "200":
+                    description: OK response.
+                    headers:
+                        Set-Cookie:
+                            schema:
+                                type: string
+                                example: Aperiam impedit dolore deserunt accusantium.
+                            example: Aperiam impedit dolore deserunt accusantium.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FederationCompleteResult'
+                            example:
+                                linkProof: Qui sapiente ea inventore.
+                                mfaState: a170e117da1aa3c6006ed9ce59ef2eebd6954e8cfcec274953b4c33e371f0d7f
+                                profile:
+                                    account:
+                                        id: 7076204146692097268
+                                        isAdmin: true
+                                        status: Ratione sapiente.
+                                        username: Perspiciatis dolorem modi nam.
+                                    actingOrganizationId: 8087849043084914213
+                                    actingOrganizationName: Quo excepturi sed.
+                                    authorizationVersion: 7284424ab6e6ca09e8679b7952dd9f22017b9b2fd877204c6f09ab43d57abbae
+                                    csrfToken: Illum nam itaque quis non qui omnis.
+                                    identityBindingId: a34f2f48-5371-4dc1-ba16-eab0db6e7fd5
+                                    permissions:
+                                        - Et cupiditate expedita sit nesciunt aliquid id.
+                                        - Sit eum quo nesciunt quasi sequi necessitatibus.
+                                        - In commodi architecto quia possimus laudantium ullam.
+                                    platformOperator: false
+                                    portal: Distinctio et harum sint ut pariatur.
+                                    tenantId: Dolor blanditiis.
+                "401":
+                    description: 'unauthenticated: Unauthorized response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Reiciendis quaerat aut voluptas quaerat qui aperiam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
+                "429":
+                    description: 'rate_limited: Too Many Requests response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Repudiandae aliquid unde quia.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
+                "500":
+                    description: 'internal: Internal Server Error response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Iusto voluptas facilis quidem velit ea repellat.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
+                "503":
+                    description: 'unavailable: Service Unavailable response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Consequatur earum rem doloribus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
+            security: []
     /api/auth/federation/start:
         post:
             tags:
@@ -4160,7 +4272,7 @@ paths:
                         schema:
                             $ref: '#/components/schemas/StartFederationRequestBody'
                         example:
-                            providerId: O
+                            providerId: managed:F
                             purpose: link
             responses:
                 "200":
@@ -10443,6 +10555,28 @@ components:
             required:
                 - state
                 - code
+        CompleteFederationSecondFactorRequestBody:
+            type: object
+            properties:
+                mfaCode:
+                    type: string
+                    example: "576560"
+                    pattern: ^[0-9]{6}$
+                recoveryCode:
+                    type: string
+                    example: 740808a1ea1c92a7cd2a2a4ca0f54872
+                    pattern: ^[a-f0-9]{32}$
+                state:
+                    type: string
+                    example: 7b372b903bc46e6576c250495dcf2b3fcd19510fbcf28d40e32da34a07b32d8b
+                    pattern: ^[a-f0-9]{64}$
+            description: Request body for complete_federation_second_factor.
+            example:
+                mfaCode: "576560"
+                recoveryCode: 740808a1ea1c92a7cd2a2a4ca0f54872
+                state: 7b372b903bc46e6576c250495dcf2b3fcd19510fbcf28d40e32da34a07b32d8b
+            required:
+                - state
         CompletePasswordResetRequestBody:
             type: object
             properties:
@@ -10988,10 +11122,16 @@ components:
                 linkProof:
                     type: string
                     example: Amet temporibus omnis.
+                mfaState:
+                    type: string
+                    description: Browser-bound, single-use continuation for a required second factor.
+                    example: 030ed1bb3f5abcc415f7ab61bbec2b4eb652791a47b0c95c8433481fab1934de
+                    pattern: ^[a-f0-9]{64}$
                 profile:
                     $ref: '#/components/schemas/SessionProfile'
             example:
                 linkProof: Amet temporibus omnis.
+                mfaState: 030ed1bb3f5abcc415f7ab61bbec2b4eb652791a47b0c95c8433481fab1934de
                 profile:
                     account:
                         id: 7076204146692097268
@@ -11941,8 +12081,8 @@ components:
             properties:
                 providerId:
                     type: string
-                    example: O
-                    pattern: ^[a-zA-Z][a-zA-Z0-9_-]{0,39}$
+                    example: managed:F
+                    pattern: ^(managed:)?[a-zA-Z][a-zA-Z0-9_-]{0,39}$
                 purpose:
                     type: string
                     example: link
@@ -11951,7 +12091,7 @@ components:
                         - link
             description: Request body for start_federation.
             example:
-                providerId: O
+                providerId: managed:F
                 purpose: link
             required:
                 - providerId

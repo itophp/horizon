@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"horizon/foundation/ai/attachment"
 	c "horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
 )
@@ -56,10 +57,10 @@ func TestExtractSelectedPreservesEvidenceAndDoesNotSendUnselectedLines(t *testin
 	p := New(nil, nil, nil)
 	lines := []string{"测试甲", "不应发送", "2016年9月—2020年06月 机械大学 本科", "2020.09—2022.11 示例大学 硕士", "2023/1—至今 示例公司", "机修工"}
 	calls := 0
-	p.generate = func(_ context.Context, _ *identity.Principal, scene, prompt string, input object, format *c.Schema) (string, error) {
+	p.generate = func(_ context.Context, _ *identity.Principal, scene, prompt string, input object, format *c.Schema, images []attachment.Image) (string, error) {
 		calls++
 		data, err := json.Marshal(input)
-		if err != nil || scene != "extract" || prompt == "" || format == nil || strings.Contains(string(data), "不应发送") || !strings.Contains(string(data), `"number":5`) {
+		if err != nil || len(images) != 0 || scene != "extract" || prompt == "" || format == nil || strings.Contains(string(data), "不应发送") || !strings.Contains(string(data), `"number":5`) {
 			t.Fatalf("unexpected model input %v %s %v", scene, data, err)
 		}
 		return `{"items":[
@@ -70,14 +71,14 @@ func TestExtractSelectedPreservesEvidenceAndDoesNotSendUnselectedLines(t *testin
  ]}`, nil
 	}
 	for _, invalid := range [][]int{nil, {0}, {1, 2, 2}, {2, 1}, {7}} {
-		if _, err := p.extractSelected(t.Context(), nil, lines, invalid); err == nil {
+		if _, err := p.extractSelected(t.Context(), nil, resumeSource{lines: lines}, invalid); err == nil {
 			t.Fatalf("accepted %v", invalid)
 		}
 	}
 	if calls != 0 {
 		t.Fatal("called model before validating selection")
 	}
-	out, err := p.extractSelected(t.Context(), nil, lines, []int{1, 3, 4, 5, 6})
+	out, err := p.extractSelected(t.Context(), nil, resumeSource{lines: lines}, []int{1, 3, 4, 5, 6})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,10 +95,10 @@ func TestExtractSelectedPreservesEvidenceAndDoesNotSendUnselectedLines(t *testin
 		t.Fatal("evidence incorrectly linked")
 	}
 	apiErr := errors.New("model offline")
-	p.generate = func(context.Context, *identity.Principal, string, string, object, *c.Schema) (string, error) {
+	p.generate = func(context.Context, *identity.Principal, string, string, object, *c.Schema, []attachment.Image) (string, error) {
 		return "", apiErr
 	}
-	if _, err := p.extractSelected(t.Context(), nil, lines, []int{1}); !errors.Is(err, apiErr) {
+	if _, err := p.extractSelected(t.Context(), nil, resumeSource{lines: lines}, []int{1}); !errors.Is(err, apiErr) {
 		t.Fatal(err)
 	}
 }
@@ -155,9 +156,9 @@ func TestAutomaticResumeSuggestionsUseOnlyRedactedEvidence(t *testing.T) {
 		t.Fatal("local contacts missing")
 	}
 	reply := `{"items":[{"group":"personal","values":{"name":"王甲"},"lines":[1]}]}`
-	p.generate = func(_ context.Context, _ *identity.Principal, _ string, _ string, input object, _ *c.Schema) (string, error) {
+	p.generate = func(_ context.Context, _ *identity.Principal, _ string, _ string, input object, _ *c.Schema, images []attachment.Image) (string, error) {
 		raw, err := json.Marshal(input)
-		if err != nil || strings.Contains(string(raw), "13900000001") || strings.Contains(string(raw), "@") || strings.Contains(string(raw), "私密路") || !strings.Contains(string(raw), "示例学院") {
+		if err != nil || len(images) != 0 || strings.Contains(string(raw), "13900000001") || strings.Contains(string(raw), "@") || strings.Contains(string(raw), "私密路") || !strings.Contains(string(raw), "示例学院") {
 			t.Fatal("wrong projection for automatic recognition")
 		}
 		return reply, nil
@@ -219,4 +220,66 @@ func TestReviewEvidenceDoesNotExposeEmployeeSupplement(t *testing.T) {
 			t.Fatalf("review omitted %v", check)
 		}
 	}
+}
+
+func TestResumePDFValidatesPagesAndEvidence(t *testing.T) {
+	p := New(nil, nil, nil)
+	source := resumeSource{pages: []attachment.Image{
+		{MIME: "image/jpeg", Content: "unselected"},
+		{MIME: "image/jpeg", Content: "selected"},
+	}}
+	calls := 0
+	var reply string
+	p.generate = func(_ context.Context, _ *identity.Principal, scene, _ string, input object, _ *c.Schema, images []attachment.Image) (string, error) {
+		calls++
+		if scene != "extract" || !reflect.DeepEqual(input, object{"pageNumbers": []int{2}}) || !slices.Equal(images, source.pages[1:]) {
+			t.Fatal("sent unselected pages or unexpected model context")
+		}
+		return reply, nil
+	}
+	for _, bad := range [][]int{nil, {0}, {3}, {2, 1}, {1, 1}} {
+		if _, err := p.extractSelected(t.Context(), nil, source, bad); err == nil || calls != 0 {
+			t.Fatalf("invalid page selection reached model: %v", bad)
+		}
+	}
+	for _, item := range []string{
+		`{"group":"personal","values":{"name":"李甲"},"page":1,"evidence":"李甲"}`,
+		`{"group":"personal","values":{"name":"李甲"},"page":2,"evidence":"李乙"}`,
+		`{"group":"personal","values":{"name":"李甲"},"lines":[1]}`,
+		`{"group":"personal","values":{"mobile":"13800000001"},"page":2,"evidence":"紧急联系人 13800000001"}`,
+		`{"group":"personal","values":{"email":"x"},"page":2,"evidence":"x"}`,
+		`{"group":"appointment","values":{"job":"HR"},"page":2,"evidence":"HR"}`,
+		`{"group":"personal","values":{"idNumber":"123"},"page":2,"evidence":"123"}`,
+		`{"group":"personal","values":{},"page":2,"evidence":"missing"}`,
+		`{"group":"education","values":{"school":"x"},"page":2.5,"evidence":"x"}`,
+	} {
+		reply = `{"items":[` + item + `]}`
+		_, err := p.extractSelected(t.Context(), nil, source, []int{2})
+		if issue := c.IssueOf(err); issue == nil || issue.Reason != "hrModelEvidence" || issue.Field != "fileId" {
+			t.Errorf("unexpected handling of %s: %v", item, err)
+		}
+	}
+	reply = `{"items":[{"group":"education","values":{"school":"示例学院","start":"2022年9月"},"page":2,"evidence":"2022年9月 示例学院"}]}`
+	out, err := p.extractSelected(t.Context(), nil, source, []int{2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := array(out.Data.(object), "items")[0].(object)
+	if row["page"] != float64(2) || row["values"].(object)["start"] != "2022-09" {
+		t.Fatal("lost page or month")
+	}
+}
+
+func TestResumePagePreviewsAreConfidential(t *testing.T) {
+	for _, entry := range (Plugin{}).Entries() {
+		d := entry.Definition
+		if d.Name != prepareName {
+			continue
+		}
+		if !d.TransientResult || !d.ReadOnly || !d.Output.Properties["pages"].Confidential || !slices.Contains(d.Tags, c.TagPrivateContext) {
+			t.Fatal("PDF preview must stay private and transient")
+		}
+		return
+	}
+	t.Fatal("missing resume preview")
 }

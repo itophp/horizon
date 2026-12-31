@@ -13,34 +13,35 @@ import (
 )
 
 const (
-	version          = "1.0.0"
-	listName         = "hr.onboarding.list"
-	getName          = "hr.onboarding.get"
-	createName       = "hr.onboarding.create"
-	saveName         = "hr.onboarding.save"
-	cancelName       = "hr.onboarding.cancel"
-	rescheduleName   = "hr.onboarding.reschedule"
-	templateName     = "hr.template.create"
-	referenceName    = "hr.directory.options"
-	previewName      = "hr.onboarding.preview"
-	storePreviewName = "hr.onboarding.storePreview"
-	submitName       = "hr.onboarding.submit"
-	reserveName      = "hr.onboarding.reserve"
-	releaseName      = "hr.onboarding.release"
-	confirmName      = "hr.onboarding.confirm"
-	verifyName       = "hr.onboarding.verify"
-	recordName       = "hr.onboarding.record"
-	provisionName    = "hr.provisioning.run"
-	provisionGetName = "hr.provisioning.get"
-	claimName        = "hr.provisioning.claim"
-	receiptName      = "hr.provisioning.receipt"
-	bindName         = "hr.provisioning.bind"
-	uploadName       = "hr.document.upload"
-	downloadName     = "hr.document.download"
-	inspectName      = "hr.document.verify"
-	prepareName      = "hr.resume.prepare"
-	extractName      = "hr.resume.extract"
-	reviewName       = "hr.onboarding.review"
+	version             = "1.0.0"
+	listName            = "hr.onboarding.list"
+	listRevisionVersion = "1.0.1"
+	getName             = "hr.onboarding.get"
+	createName          = "hr.onboarding.create"
+	saveName            = "hr.onboarding.save"
+	cancelName          = "hr.onboarding.cancel"
+	rescheduleName      = "hr.onboarding.reschedule"
+	templateName        = "hr.template.create"
+	referenceName       = "hr.directory.options"
+	previewName         = "hr.onboarding.preview"
+	storePreviewName    = "hr.onboarding.storePreview"
+	submitName          = "hr.onboarding.submit"
+	reserveName         = "hr.onboarding.reserve"
+	releaseName         = "hr.onboarding.release"
+	confirmName         = "hr.onboarding.confirm"
+	verifyName          = "hr.onboarding.verify"
+	recordName          = "hr.onboarding.record"
+	provisionName       = "hr.provisioning.run"
+	provisionGetName    = "hr.provisioning.get"
+	claimName           = "hr.provisioning.claim"
+	receiptName         = "hr.provisioning.receipt"
+	bindName            = "hr.provisioning.bind"
+	uploadName          = "hr.document.upload"
+	downloadName        = "hr.document.download"
+	inspectName         = "hr.document.verify"
+	prepareName         = "hr.resume.prepare"
+	extractName         = "hr.resume.extract"
+	reviewName          = "hr.onboarding.review"
 )
 
 type object = map[string]any
@@ -102,11 +103,15 @@ func (p Plugin) Entries() []registry.Entry {
 	list := entry(listName, "List onboarding progress and confirmed employees", "read", c.Object(fields{
 		"view":         c.Enum("all", "draft", "approval", "ready", "employees", "exceptions", "cancelled", "today", "overdue", "returned"),
 		"departmentId": number(), "ownerId": number(), "from": dateSchema(), "until": dateSchema(), "search": c.Str(0, 160), "id": caseKey(), "filters": filters,
-	}), listSchema(), c.Handler{Execute: p.list})
+	}), listSchema(false), c.Handler{Execute: p.list})
 	list.Definition.Description = "List authorized onboarding cases by planned or rescheduled arrival day, department, owner or case ID. Views: all, today, overdue, ready, draft, approval, returned, cancelled, employees, exceptions. Use a returned caseNo for an id lookup. No private documents or family information."
+	// The provider output schema is part of each published page's digest.
+	workspaceList := list
+	workspaceList.Definition.Version = listRevisionVersion
+	workspaceList.Definition.Output = listSchema(true)
 	opts := entry(referenceName, "Find a department or account for an HR form", "read", c.Object(fields{"source": c.Enum("departments", "accounts", "assignments"), "search": c.Str(0, 160), "ids": c.Array(number(), 0, 100)}, "source"), c.Object(fields{"items": many(c.FreeObject())}, "items"), c.Handler{Execute: p.options})
 	entries := []registry.Entry{
-		list, opts,
+		list, workspaceList, opts,
 		entry(getName, "Open a private HR dossier", "dossier", c.Object(fields{"id": caseKey()}, "id"), detail, c.Handler{Execute: p.get}),
 		entry(createName, "Create an onboarding record with the reviewed profile and resume", "write", createInput, created, c.Handler{ExecuteTx: p.create}, "hr.onboarding.created", "hr.document.uploaded"),
 		entry(saveName, "Save a reviewed personnel record", "write", changeInput(fields{"profile": profile}, "profile"), ack(), c.Handler{ExecuteTx: p.save}, "hr.onboarding.saved"),
@@ -119,6 +124,7 @@ func (p Plugin) Entries() []registry.Entry {
 	entries = append(entries, p.confirmationEntries()...)
 	entries = append(entries, p.provisionEntries()...)
 	entries = append(entries, p.staffEntries()...)
+	entries = append(entries, p.temporaryEntries()...)
 	entries = append(entries, p.selfEntries()...)
 	entries = append(entries, p.agreementEntries()...)
 	entries = append(entries, p.reminderEntries()...)
@@ -141,6 +147,9 @@ func (p Plugin) Entries() []registry.Entry {
 		}
 		if len(d.Entities) == 0 {
 			d.Entities = []string{onboarding}
+		}
+		if slices.Contains([]string{confirmName, recordName, rosterImportName}, d.Name) {
+			d.Entities = append(d.Entities, personNumber)
 		}
 		if slices.Contains([]string{listName, getName, verifyName, recordName, confirmName, provisionName, provisionGetName, claimName, receiptName, bindName, saveName}, d.Name) {
 			d.Entities = append(d.Entities, employee)

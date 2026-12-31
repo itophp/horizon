@@ -13,6 +13,7 @@ import (
 
 func TestExtractResumeFileRejectsInvalidUploads(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
+	t.Setenv("HORIZON_PDFTOPPM", "")
 	for _, tc := range []struct {
 		name  string
 		data  []byte
@@ -26,8 +27,8 @@ func TestExtractResumeFileRejectsInvalidUploads(t *testing.T) {
 		{"cv.docx", []byte("not a ZIP"), attachment.Invalid, ""},
 	} {
 		for _, field := range []string{"fileId", "content"} {
-			lines, contacts, err := extractResumeFile(t.Context(), tc.name, tc.data, field)
-			if lines != nil || contacts != nil || c.Code(err) != tc.code {
+			source, err := extractResumeFile(t.Context(), tc.name, tc.data, field)
+			if source.lines != nil || source.contacts != nil || source.pages != nil || c.Code(err) != tc.code {
 				t.Errorf("%s (%s) expected %s without results, got %v", tc.name, field, tc.code, err)
 			}
 			if issue := c.IssueOf(err); tc.issue != "" && (issue == nil || issue.Reason != tc.issue || issue.Field != field) {
@@ -55,11 +56,11 @@ func TestExtractResumeFileSeparatesLocalContacts(t *testing.T) {
 	if err = w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	lines, contacts, err := extractResumeFile(t.Context(), "简历.DOCX", body.Bytes(), "content")
-	if err != nil || !slices.Contains(lines, "姓名 测试甲") || contacts["mobile"] != "13800000001" {
+	source, err := extractResumeFile(t.Context(), "简历.DOCX", body.Bytes(), "content")
+	if err != nil || source.pages != nil || !slices.Contains(source.lines, "姓名 测试甲") || source.contacts["mobile"] != "13800000001" {
 		t.Fatalf("unexpected resume extraction: %v", err)
 	}
-	if strings.ContainsAny(strings.Join(lines, ""), "0123456789身份证") {
+	if strings.ContainsAny(strings.Join(source.lines, ""), "0123456789身份证") {
 		t.Fatal("private fields leaked into model input")
 	}
 }

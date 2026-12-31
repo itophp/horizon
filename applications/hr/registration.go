@@ -35,6 +35,8 @@ var registration = func() formTemplate {
 	return t
 }()
 
+const profileTextLimit = 3000
+
 func profileSchema() *c.Schema {
 	shape := fields{"jobId": number(), "gradeId": number()}
 	for _, g := range registration.Groups {
@@ -48,8 +50,8 @@ func profileSchema() *c.Schema {
 				row[k] = number()
 			case "identityChecked", "highest":
 				row[k] = c.Bool()
-			case "note", "responsibility", "materialNotes":
-				row[k] = c.Str(0, 3000)
+			case "note", "responsibility", "description", "materialNotes":
+				row[k] = c.Str(0, profileTextLimit)
 			default:
 				row[k] = c.Str(0, 255)
 			}

@@ -324,6 +324,8 @@
   "fileLimit": "The selected file exceeds the size limit.",
   "fileReadFailed": "Unable to read the selected file.",
   "groups": {
+    "legacyhrm": "Legacy HRM connection",
+    "attendance": "Time clock synchronization",
     "wecom": "WeCom approval connections",
     "mail": "Sending and receiving",
     "aiModels": "Model management",
@@ -342,6 +344,10 @@
     "hr": "HR reminders"
   },
   "labels": {
+    "legacyhrm_baseUrl": "Legacy HRM service URL",
+    "attendance_hrmScheduleEnabled": "Enable daily synchronization as system administrator admin",
+    "attendance_hrmScheduleTime": "Daily synchronization time (Beijing time, HH:mm)",
+    "attendance_hrmLookbackDays": "Completed calendar days to read (positive when enabled)",
     "wecom_corpId": "Enterprise ID (CorpID)",
     "wecom_agentId": "Application AgentId",
     "wecom_secret": "Application Secret",

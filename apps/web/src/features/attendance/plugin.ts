@@ -4,14 +4,35 @@ import {
 } from "@/app/plugins/registry";
 import en from "@/i18n/locales/en/attendance.json";
 import zhCN from "@/i18n/locales/zh-CN/attendance.json";
+import editor from "@/i18n/locales/en/attendanceEditor.json";
+import editorCN from "@/i18n/locales/zh-CN/attendanceEditor.json";
+import time from "@/i18n/locales/en/attendanceTime.json";
+import timeCN from "@/i18n/locales/zh-CN/attendanceTime.json";
+import options from "@/i18n/locales/en/attendanceOptions.json";
+import optionsCN from "@/i18n/locales/zh-CN/attendanceOptions.json";
 
 export const attendanceFrontendPlugin: FrontendPlugin = {
   id: "com.horizon.attendance",
   routes: [],
   menus: [],
-  translations: { en: { attendance: en }, "zh-CN": { attendance: zhCN } },
+  translations: {
+    en: {
+      attendance: en,
+      attendanceEditor: editor,
+      attendanceTime: time,
+      attendanceOptions: options,
+    },
+    "zh-CN": {
+      attendance: zhCN,
+      attendanceEditor: editorCN,
+      attendanceTime: timeCN,
+      attendanceOptions: optionsCN,
+    },
+  },
   permissionModules: {
     attendance: "attendance:heading",
+    [scopedPermissionModule("attendance", "checkinRule")]:
+      "attendanceEditor:list",
     [scopedPermissionModule("attendance", "workbench")]:
       "attendance:pages.workbench",
     [scopedPermissionModule("attendance", "settings")]:
@@ -39,6 +60,12 @@ export const attendanceFrontendPlugin: FrontendPlugin = {
     [scopedPermissionModule("attendance", "wecom")]: "attendance:pages.wecom",
   },
   permissionActions: {
+    "attendance.checkinRule.list": "attendanceEditor:list",
+    "attendance.checkinRule.get": "attendanceEditor:view",
+    "attendance.checkinRule.revisions": "attendanceEditor:revisions",
+    "attendance.checkinRule.save": "attendanceEditor:saveRule",
+    "attendance.checkinRule.members": "attendanceEditor:members",
+    "attendance.checkinRule.references": "attendanceEditor:references",
     "attendance.workbench.open": "attendance:pages.workbench",
     "attendance.settings.open": "attendance:pages.settings",
     "attendance.day.list": "attendance:tabs.staff",

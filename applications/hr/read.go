@@ -16,9 +16,12 @@ import (
 	"horizon/internal/repository/dbgen/hrdb"
 )
 
-func listSchema() *c.Schema {
+func listSchema(withRevision bool) *c.Schema {
 	item := c.Object(fields{"caseNo": caseKey(), "name": c.Text(), "department": c.Text(), "job": c.Text(), "plannedDate": c.Text(), "arrivalDate": c.Text(), "status": c.Text(), "provision": c.Text(), "actualDate": c.Text(), "owner": c.Text(), "updatedAt": c.Text(), "issue": c.Text(), "employeeNo": c.Text()}, "caseNo", "name", "status", "department", "job", "arrivalDate", "provision", "owner")
 	item.Properties["supplement"] = c.Enum("none", "waiting", "expired", "submitted")
+	if withRevision {
+		item.Properties["revision"] = number()
+	}
 	shape := fields{"items": many(item), "registration": c.FreeObject()}
 	for _, key := range []string{"all", "draft", "approval", "ready", "employees", "exceptions", "today", "overdue", "returned", "cancelled", "total"} {
 		shape[key] = c.Int(0, 1<<53-1)
@@ -71,7 +74,7 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 	if err = c.Bind(in, &filter); err != nil {
 		return c.Output{}, err
 	}
-	rows, err := p.Core.Pool.Query(ctx, `SELECT h.id,h.stage,COALESCE(h.profile->>'name',''),COALESCE(d.name,''),
+	rows, err := p.Core.Pool.Query(ctx, `SELECT h.id,h.revision,h.stage,COALESCE(h.profile->>'name',''),COALESCE(d.name,''),
  COALESCE(h.profile->>'job',''),COALESCE(h.profile->>'plannedDate',''),
  COALESCE(h.appointments->-1->>'arrivalDate',h.profile->>'plannedDate',''),
  COALESCE((SELECT full_name FROM account_profile_directory op WHERE op.tenant_id=h.tenant_id AND op.id=h.owner_id),''),
@@ -99,7 +102,7 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 		var r record
 		var name, department, job, planned, arrival, owner, state, issue, supplement string
 		var updated time.Time
-		if err = rows.Scan(&r.id, &r.stage, &name, &department, &job, &planned, &arrival, &owner, &supplement, &updated, &r.actualDate, &r.employeeNo, &state, &issue, &r.obsolete, &r.instance, &r.submission, &r.syncStatus, &r.business, &r.sequence, &r.external, &r.reason); err != nil {
+		if err = rows.Scan(&r.id, &r.revision, &r.stage, &name, &department, &job, &planned, &arrival, &owner, &supplement, &updated, &r.actualDate, &r.employeeNo, &state, &issue, &r.obsolete, &r.instance, &r.submission, &r.syncStatus, &r.business, &r.sequence, &r.external, &r.reason); err != nil {
 			return c.Output{}, err
 		}
 		r.provision = object{"state": state, "issue": issue}
@@ -129,6 +132,9 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 		item := object{"caseNo": r.id, "name": name, "department": department, "job": job, "plannedDate": planned, "arrivalDate": arrival, "status": status, "provision": state, "issue": issue, "owner": owner, "actualDate": r.actualDate, "employeeNo": r.employeeNo, "updatedAt": updated.Format(time.RFC3339)}
 		if meta.Origin == c.OriginHumanUI {
 			item["supplement"] = supplement
+			if meta.Version == listRevisionVersion {
+				item["revision"] = r.revision
+			}
 		}
 		items = append(items, item)
 	}

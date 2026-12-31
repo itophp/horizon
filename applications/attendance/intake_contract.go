@@ -16,6 +16,7 @@ const (
 	hrmSyncName       = "attendance.hrm.sync"
 	hrmFetchName      = "attendance.hrm.fetch"
 	hrmRecordName     = "attendance.hrm.record"
+	hrmListName       = "legacyHrm.attLog.list"
 	batchListName     = "attendance.batch.list"
 	batchGetName      = "attendance.batch.get"
 )
@@ -33,10 +34,13 @@ func (p Plugin) intakeEntries() []registry.Entry {
 	dates := required(fields{"from": dateSchema(), "until": dateSchema()})
 	device := required(fields{"from": dateSchema(), "until": dateSchema(), "devices": c.Text(), "csv": c.ConfidentialField(c.Text())})
 	snapshot := required(fields{"snapshot": c.ConfidentialField(c.Text())})
+	legacySource := func(c.Input) ([]c.Activation, error) {
+		return []c.Activation{{Installation: "builtin:legacyhrm", Application: "legacyhrm"}}, nil
+	}
 	entries := []registry.Entry{
-		composite(entry(hrmSyncName, "Read time clock punches from the original HRM system", "import", dates, result, c.Handler{Execute: p.syncHRM}, "attendance.hrm.synchronized")),
-		private(entry(hrmFetchName, "Read the scoped HRM punch view", "import", dates, snapshot, c.Handler{Execute: p.fetchHRM}), hrmSyncName),
-		private(entry(hrmRecordName, "Record an HRM device snapshot", "import", snapshot, result, c.Handler{ExecuteTx: p.recordHRM}, "attendance.hrm.recorded"), hrmSyncName),
+		composite(entry(hrmSyncName, "Read time clock punches from the original HRM system", "import", dates, result, c.Handler{Execute: p.syncHRM, ActivationSources: legacySource}, "attendance.hrm.synchronized")),
+		private(entry(hrmFetchName, "Read eligible employees for HRM punch synchronization", "import", dates, snapshot, c.Handler{Execute: p.fetchHRM}), hrmSyncName),
+		private(entry(hrmRecordName, "Record an HRM device snapshot", "import", snapshot, result, c.Handler{ExecuteTx: p.recordHRM, ActivationSources: legacySource}, "attendance.hrm.recorded"), hrmSyncName),
 		entry(devicePreviewName, "Review device punches, duplicates and employee links", "import", device, result, c.Handler{ExecuteTx: p.previewDevice}, "attendance.device.previewed"),
 		entry(deviceCommitName, "Import an unchanged device preview", "import", c.Object(fields{"batchId": number()}, "batchId"), result, c.Handler{ExecuteTx: p.commitDevice}, "attendance.device.imported"),
 		composite(entry(wecomSyncName, "Synchronize observed WeCom punches", "import", dates, result, c.Handler{Execute: p.syncWecom}, "attendance.wecom.synchronized")),
@@ -50,7 +54,10 @@ func (p Plugin) intakeEntries() []registry.Entry {
 		d.Entity = batchEntity
 		d.Entities = []string{batchEntity}
 		switch d.Name {
-		case wecomFetchName, hrmFetchName:
+		case hrmFetchName:
+			d.Entities = append(d.Entities, "hr_employee")
+			d.Kind = c.KindService
+		case wecomFetchName:
 			d.Kind = c.KindService
 		case devicePreviewName, deviceCommitName, wecomRecordName, wecomSyncName, hrmRecordName, hrmSyncName:
 			d.Entities = append(d.Entities, punchEntity, "hr_employee")

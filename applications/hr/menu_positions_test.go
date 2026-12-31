@@ -47,7 +47,7 @@ func TestPersonnelMenuKeepsPages(t *testing.T) {
 	for _, item := range current.Navigation {
 		got = append(got, item.PageID)
 	}
-	want := []string{"hr.dashboard", homePage, "hr.staff", wecomPage, "hr.departure", agreementPage, jobPage, gradePage, reportPage, reminderPage}
+	want := []string{"hr.dashboard", homePage, "hr.staff", temporaryPage, wecomPage, "hr.departure", agreementPage, jobPage, gradePage, reportPage, reminderPage}
 	if !slices.Equal(got, want) {
 		t.Errorf("HR menu = %v, want %v", got, want)
 	}

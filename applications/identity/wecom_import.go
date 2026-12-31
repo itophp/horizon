@@ -29,7 +29,7 @@ func (p Plugin) importEntry() registry.Entry {
 	d.Entities = []string{snapshotEntity, "department", "identity_wecom_account", AccountProfileEntity, "account", "security_principal", "login_account", "password_credential", "tenant_membership"}
 	d.Kind = c.KindSQL
 	if p.Employees != nil {
-		d.Entities = append(d.Entities, "hr_employee")
+		d.Entities = append(d.Entities, "hr_employee", "hr_person_number")
 		d.SuccessEvents = append(d.SuccessEvents, employeeCreated)
 	}
 	counts := map[string]*c.Schema{}

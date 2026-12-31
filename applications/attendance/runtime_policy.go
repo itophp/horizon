@@ -36,6 +36,17 @@ func policyTab() attendanceTab {
 	policies["search"], policies["searchParam"] = true, "directory"
 	addPolicyForms(policies)
 
+	t.body = []ar.Node{
+		visibleBlock(viewSwitch("calendar-link", "showCalendar", "attendance.calendar.entries", "calendarView", true), rules),
+		visibleBlock(viewSwitch("policy-link", "showRules", t.permission, "calendarView", false), calendar),
+		visibleBlock(runtimeBlock("policies", "table-panel", "$_policies", policies, showRow("selectedRule")), rules),
+		resultDialog("selectedRule", "ruleDetail", resultDetails("selectedRule", "name", "scopeName", "effectiveDate", "payType", "mode", "standardMinutes", "windows", "breaks", "weekend", "outingDays", "overtimeStart", "correctionDays", "correctionLimit", "extraCorrectionDays", "extraCorrectionLimit", "revision")),
+		visibleBlock(runtimeBlock("calendar", "table-panel", "$_holidays", workCalendarTable()), calendar),
+	}
+	return t
+}
+
+func workCalendarTable() object {
 	holidays := resultTable(true, "date", "label", "period", "revision")
 	tableTitle(holidays, "sections.holidays")
 	label := runtimeField("label", "string", true)
@@ -44,14 +55,7 @@ func policyTab() attendanceTab {
 	holidays["rowActions"] = []object{editDialog(holidays, "calendar.revise", "editHolidayV2",
 		[]ar.FieldV2{contextField("date"), label, choiceField("period", "period", "full", "am", "pm", "makeup", "none")},
 		ar.Bind("date", "record.date"), ar.Bind("revision", "record.revision"))}
-	t.body = []ar.Node{
-		visibleBlock(viewSwitch("calendar-link", "showCalendar", "attendance.calendar.entries", "calendarView", true), rules),
-		visibleBlock(viewSwitch("policy-link", "showRules", t.permission, "calendarView", false), calendar),
-		visibleBlock(runtimeBlock("policies", "table-panel", "$_policies", policies, showRow("selectedRule")), rules),
-		resultDialog("selectedRule", "ruleDetail", resultDetails("selectedRule", "name", "scopeName", "effectiveDate", "payType", "mode", "standardMinutes", "windows", "breaks", "weekend", "outingDays", "overtimeStart", "correctionDays", "correctionLimit", "extraCorrectionDays", "extraCorrectionLimit", "revision")),
-		visibleBlock(runtimeBlock("calendar", "table-panel", "$_holidays", holidays), calendar),
-	}
-	return t
+	return holidays
 }
 
 func addPolicyForms(props object) {

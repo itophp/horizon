@@ -57,14 +57,19 @@ func (Plugin) Manifest() plugin.Manifest {
 }
 
 func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
+	registerRuleUI()
 	entries := p.Entries()
 	r.Capabilities(entries)
 	r.Entities(entities())
 	// The manager resolves manifest IDs, while the runtime catalog resolves
 	// installation IDs against the exact version contributed by each app.
-	for _, app := range []ar.ApplicationV2{LegacyRuntimeApplication(), RuntimeApplication()} {
+	for _, app := range []ar.ApplicationV2{LegacyRuntimeApplication(), RuntimeApplication(), splitRuleRuntimeApplication(), RuleRuntimeApplication()} {
 		app.PluginVersion = app.Version
 		for _, dep := range p.Manifest().Dependencies {
+			// Preserve the published dependency of the two pre-rule releases.
+			if dep.ID == "com.horizon.hr" && (app.Version == "1.0.0" || app.Version == "1.1.0") {
+				dep.Version = "1.6.0"
+			}
 			app.PluginDependencies = append(app.PluginDependencies, ar.PluginDependency{
 				ID: "builtin:" + strings.TrimPrefix(dep.ID, "com.horizon."), Version: dep.Version,
 			})

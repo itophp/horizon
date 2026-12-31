@@ -54,6 +54,7 @@ export * from "./capabilityResult";
 export * from "./capabilityResultStatus";
 export * from "./chatRequestBody";
 export * from "./completeFederationRequestBody";
+export * from "./completeFederationSecondFactorRequestBody";
 export * from "./completePasswordResetRequestBody";
 export * from "./completeRegistrationRequestBody";
 export * from "./completeSamlRequestBody";

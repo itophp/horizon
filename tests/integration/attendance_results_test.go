@@ -90,14 +90,9 @@ func TestAttendanceV2ResultsFeedbackAndReconfirmation(t *testing.T) {
 	}
 	// HRM feeds are read in the workspace's Asia/Shanghai time zone. One
 	// continuous pair straddles an unpaid break and includes one extra hour.
-	exec(`CREATE TABLE fixture_results_hrm (
-        tenant_id text,organization_id bigint,employee_no text,hrm_employee_id text,
-        device_id text,source_no text,punched_at timestamptz,direction text);
-        CREATE VIEW attendance_hrm_punch_feed_v1 AS SELECT * FROM fixture_results_hrm;
-        INSERT INTO fixture_results_hrm
-        SELECT tenant_id,organization_id,employee_no,'legacy-person','west','first',
-            '2026-08-31 09:00:00+08'::timestamptz,'in'
-        FROM hr_employees WHERE tenant_id='tenant-a' AND employee_no='EMP-100'`)
+	set := installLegacyHRM(t, f, date)
+	const first = `{"id":1,"no":"EMP-100","sn":"west","time":"2026-08-31 09:00:00"}`
+	set("[" + first + "]")
 	sync := func() hrObj {
 		t.Helper()
 		return f.run(t, "attendance.hrm.sync", hrObj{"from": date, "until": date})
@@ -159,10 +154,7 @@ func TestAttendanceV2ResultsFeedbackAndReconfirmation(t *testing.T) {
 		t.Fatal(got)
 	}
 	checkConfirmed(basis)
-	exec(`INSERT INTO fixture_results_hrm
-        SELECT tenant_id,organization_id,employee_no,hrm_employee_id,device_id,'exit',
-            '2026-08-31 19:00:00+08'::timestamptz,'out'
-        FROM fixture_results_hrm WHERE source_no='first'`)
+	set("[" + first + `,{"id":2,"no":"EMP-100","sn":"west","time":"2026-08-31 19:00:00"}]`)
 	if got := sync(); got["matched"] != float64(1) || got["duplicates"] != float64(1) {
 		t.Fatal(got)
 	}

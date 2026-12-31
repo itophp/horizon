@@ -485,7 +485,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:hr",
     version: "1.4.0",
-    digest: "4697096d2f29839a09e01601ef4775fa64bbe0f119a2818885b5f801c5c3d80c",
+    digest: "d6795ea330e9663b91225124946701d03df147d0f3f494d26e66a108497839e1",
     applications: ["hr"],
     dependencies: [],
     base: false,
@@ -497,7 +497,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:hr",
     version: "1.4.1",
-    digest: "5be110643df2922be1f8071bec99da31ab71593e9d746f016de85f373d14e906",
+    digest: "52260dbc34aa8ece1be9c8fcfdfe291815224b1d67738d1bac61a9546dd4a2ef",
     applications: ["hr"],
     dependencies: [],
     base: false,
@@ -509,7 +509,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:hr",
     version: "1.4.2",
-    digest: "bcd8b7f5263b48382b05a3efa35c1fc41296586f0b63102f7efebd9e79d05f22",
+    digest: "d0bb0331a9ca7c995001a8c5e1bf6a169635470c532d8afeeaa55032113aa8d2",
     applications: ["hr"],
     dependencies: [],
     base: false,
@@ -521,7 +521,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:hr",
     version: "1.4.3",
-    digest: "2edaeae31450ae4671b996c5e1a64d49876ee30dd9b8478f28f5101783587363",
+    digest: "957dd8ce636d9523660bcd8c339797fe0938516455a951fb1dc1da5d6a35113e",
     applications: ["hr"],
     dependencies: [],
     base: false,
@@ -533,7 +533,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:hr",
     version: "1.5.0",
-    digest: "8faf5239293f51d9d2b7673f850408bd2a99ac55370f563e6e21417ec456e4e9",
+    digest: "71797ecf1e4cbe41249401f0fe734069a848c94e541d7a083129bdde5cb9c19a",
     applications: ["hr"],
     dependencies: [],
     base: false,
@@ -545,7 +545,31 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:hr",
     version: "1.6.0",
-    digest: "1feeb217f010fbc683c2b15ee669fe6cd94863607849f409f491c3ee04217de8",
+    digest: "f2797e4d88fa4deddd489f9a2121715ace256b678d3ed10f82f8c49edfcc6b8b",
+    applications: ["hr"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      hr: "hr:heading",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:hr",
+    version: "1.6.1",
+    digest: "0bf9c51e927831b6b8728b1745e2cae91658a38ac1c5652eacac2b68391465fe",
+    applications: ["hr"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      hr: "hr:heading",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:hr",
+    version: "1.7.0",
+    digest: "9c1a5e530d4ac7ab8051143b0e915aec481e28e4a6495c3fcc27bf52cf1924f4",
     applications: ["hr"],
     dependencies: [],
     base: false,
@@ -608,6 +632,56 @@ export const runtimeDeploymentCandidates = [
     pluginId: "builtin:attendance",
     version: "1.1.0",
     digest: "d33de57481c351e781b79d9e5acb4850180dd19285f2da25986bd0646aa8abd3",
+    applications: ["attendance"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      attendance: "attendance:heading",
+    },
+  },
+  {
+    dependencyVersions: [
+      {
+        id: "builtin:hr",
+        version: "1.7.0",
+      },
+      {
+        id: "builtin:approval",
+        version: "1.7.3",
+      },
+      {
+        id: "builtin:wecom",
+        version: "1.1.0",
+      },
+    ],
+    pluginId: "builtin:attendance",
+    version: "1.2.0",
+    digest: "4661ef9d9872cbb121af6a514d504e75d6fc4fd99a60ac2ea69addb2c0849721",
+    applications: ["attendance"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      attendance: "attendance:heading",
+    },
+  },
+  {
+    dependencyVersions: [
+      {
+        id: "builtin:hr",
+        version: "1.7.0",
+      },
+      {
+        id: "builtin:approval",
+        version: "1.7.3",
+      },
+      {
+        id: "builtin:wecom",
+        version: "1.1.0",
+      },
+    ],
+    pluginId: "builtin:attendance",
+    version: "1.2.1",
+    digest: "e41855eeda9e95bf9b187b65502d5458ff848396b5adadb2c51603df8adfee12",
     applications: ["attendance"],
     dependencies: [],
     base: false,
@@ -681,6 +755,18 @@ export const runtimeDeploymentCandidates = [
     base: true,
     labelKeys: {
       knowledge: "knowledge:title",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:legacyhrm",
+    version: "1.0.0",
+    digest: "9009619824398cb58efea3a1c6bf33ac9e3c1c1c9caff9580b28cee783288090",
+    applications: ["legacyhrm"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      legacyhrm: "attendance:legacyHrm",
     },
   },
   {
@@ -3267,8 +3353,9 @@ export const runtimeUIContracts = [
     version: "1.0",
     category: "element",
     description:
-      "Recognize a resume and create an onboarding record or prepare an approval template.",
-    propsSchema: '{"type":"object","additionalProperties":false}',
+      "Create or cancel an onboarding record, recognize a resume or prepare an approval template.",
+    propsSchema:
+      '{"type":"object","properties":{"listFilters":{"type":"boolean"}},"additionalProperties":false}',
     slots: [],
     events: [
       "create",
@@ -3279,6 +3366,8 @@ export const runtimeUIContracts = [
       "gradeOptions",
       "open",
       "reload",
+      "cancel",
+      "dismiss",
     ],
     binding: "data",
     readOnly: "Disable mutations, document access and suggestions.",
@@ -3331,6 +3420,36 @@ export const runtimeUIContracts = [
     readOnly: "Disable mutations, document access and suggestions.",
     example:
       '{"type":"component","component":{"id":"hr-provisioning-actions","kind":"hr-provisioning-actions","version":"1.0","props":{}}}',
+  },
+  {
+    name: "attendance-rule-draft",
+    version: "1.0",
+    category: "element",
+    description:
+      "Share one local check-in rule draft between the configured sections and submit its revision.",
+    propsSchema:
+      '{"type":"object","properties":{"mode":{"type":"string","enum":["create","edit","view","history"]}},"required":["mode"],"additionalProperties":false}',
+    slots: ["content"],
+    events: ["save", "back"],
+    binding: "data",
+    readOnly: "Do not submit or load private directory data during preview.",
+    example:
+      '{"type":"component","component":{"id":"rule-editor","kind":"attendance-rule-draft","version":"1.0","props":{"mode":"create"}}}',
+  },
+  {
+    name: "attendance-rule-section",
+    version: "1.0",
+    category: "element",
+    description:
+      "Edit one section of an attendance rule in the enclosing draft.",
+    propsSchema:
+      '{"type":"object","properties":{"section":{"type":"string","enum":["time","method","overtime","correction","more"]}},"required":["section"],"additionalProperties":false}',
+    slots: [],
+    events: [],
+    binding: "data",
+    readOnly: "Keep section controls read only.",
+    example:
+      '{"type":"component","component":{"id":"rule-time","kind":"attendance-rule-section","version":"1.0","props":{"section":"time"}}}',
   },
   {
     name: "knowledge-search",
@@ -3912,6 +4031,36 @@ export const runtimeProtocolRoutes = [
     permission: "attendance.settings.open",
   },
   {
+    applicationId: "attendance",
+    pageId: "attendance.checkinRules.revisions",
+    route: "/attendance/settings/checkin/:id/revisions",
+    permission: "attendance.checkinRule.revisions",
+  },
+  {
+    applicationId: "attendance",
+    pageId: "attendance.checkinRules.create",
+    route: "/attendance/settings/checkin/new",
+    permission: "attendance.checkinRule.save",
+  },
+  {
+    applicationId: "attendance",
+    pageId: "attendance.checkinRules.edit",
+    route: "/attendance/settings/checkin/:id/edit",
+    permission: "attendance.checkinRule.save",
+  },
+  {
+    applicationId: "attendance",
+    pageId: "attendance.checkinRules.view",
+    route: "/attendance/settings/checkin/:id/view",
+    permission: "attendance.checkinRule.get",
+  },
+  {
+    applicationId: "attendance",
+    pageId: "attendance.checkinRules.history",
+    route: "/attendance/settings/checkin/:id/revisions/:revision",
+    permission: "attendance.checkinRule.get",
+  },
+  {
     applicationId: "automation",
     pageId: "automation.list",
     route: "/automation",
@@ -4246,6 +4395,36 @@ export const runtimeProtocolRoutes = [
     pageId: "hr.departureDetail",
     route: "/hr/departure/:id/:changeId",
     permission: "hr.employee.get",
+  },
+  {
+    applicationId: "hr",
+    pageId: "hr.temporaryWorkers",
+    route: "/hr/temporary-workers",
+    permission: "hr.temporaryWorker.list",
+  },
+  {
+    applicationId: "hr",
+    pageId: "hr.temporaryWorker.create",
+    route: "/hr/temporary-workers/create",
+    permission: "hr.temporaryWorker.create",
+  },
+  {
+    applicationId: "hr",
+    pageId: "hr.temporaryWorker.get",
+    route: "/hr/temporary-workers/get/:id",
+    permission: "hr.temporaryWorker.get",
+  },
+  {
+    applicationId: "hr",
+    pageId: "hr.temporaryWorker.update",
+    route: "/hr/temporary-workers/update/:id",
+    permission: "hr.temporaryWorker.update",
+  },
+  {
+    applicationId: "hr",
+    pageId: "hr.temporaryWorker.end",
+    route: "/hr/temporary-workers/end/:id",
+    permission: "hr.temporaryWorker.end",
   },
   {
     applicationId: "iam-governance",

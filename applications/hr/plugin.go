@@ -72,7 +72,11 @@ func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	dashboard.PluginVersion = dashboard.Version
 	departure := personnelWithDeparture("1.5.0")
 	departure.PluginVersion = departure.Version
-	r.Applications(previous, menu, completion, dashboard, departure, RuntimeApplication())
+	supplement := personnelWithSupplement("1.6.0")
+	supplement.PluginVersion = supplement.Version
+	workspace := personnelWithSupplement("1.6.1")
+	workspace.PluginVersion = workspace.Version
+	r.Applications(previous, menu, completion, dashboard, departure, supplement, workspace, RuntimeApplication())
 	var events []string
 	for _, e := range entries {
 		for _, v := range e.Definition.SuccessEvents {

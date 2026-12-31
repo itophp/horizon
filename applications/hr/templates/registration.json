@@ -7,6 +7,7 @@
     {"key":"contacts","multiple":true,"fields":["name","relation","phone","priority"]},
     {"key":"education","multiple":true,"fields":["start","end","school","specialty","educationLevel","degree","studyMode","graduation","highest"]},
     {"key":"experience","multiple":true,"fields":["start","end","employer","department","position","responsibility","leavingReason"]},
+    {"key":"projects","multiple":true,"fields":["start","end","projectName","role","description"]},
     {"key":"certificates","multiple":true,"fields":["certificate","level","issuer","issued","expires","number"]},
     {"key":"arrival","fields":["employeeNo","materialNotes"]}
   ],

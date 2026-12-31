@@ -324,6 +324,8 @@
   "fileLimit": "所选文件超过大小限制。",
   "fileReadFailed": "无法读取所选文件。",
   "groups": {
+    "legacyhrm": "旧 HRM 连接",
+    "attendance": "考勤机同步",
     "wecom": "企业微信审批连接",
     "mail": "邮件收发",
     "aiModels": "模型管理",
@@ -342,6 +344,10 @@
     "hr": "人事提醒"
   },
   "labels": {
+    "legacyhrm_baseUrl": "旧 HRM 服务地址",
+    "attendance_hrmScheduleEnabled": "启用每日打卡同步（由系统管理员 admin 执行）",
+    "attendance_hrmScheduleTime": "每日同步时间（北京时间 HH:mm）",
+    "attendance_hrmLookbackDays": "回看天数（已结束的自然日，启用时填正整数）",
     "wecom_corpId": "企业 ID（CorpID）",
     "wecom_agentId": "自建应用 AgentId",
     "wecom_secret": "应用 Secret",

@@ -114,16 +114,29 @@ export const original = z.object({
   mime: z.string(),
   content: z.string(),
 });
-export const prepared = z.object({
-  lines: z.array(z.string()),
-  contacts: z.record(z.string(), z.string()),
-});
+const resumeContacts = z.record(z.string(), z.string());
+export const prepared = z.union([
+  z.object({
+    pages: z.array(z.string().min(1)).min(1),
+    contacts: resumeContacts,
+  }),
+  z.object({ lines: z.array(z.string()), contacts: resumeContacts }),
+]);
 export const suggestion = z.object({
-  group: z.enum(["personal", "education", "experience", "certificates"]),
+  group: z.enum([
+    "personal",
+    "education",
+    "experience",
+    "projects",
+    "certificates",
+  ]),
   values: z.record(z.string(), z.string()),
   evidence: z.string(),
+  page: z.number().int().positive().optional(),
+  endPage: z.number().int().positive().optional(),
 });
 export const extraction = z.object({ items: z.array(suggestion) });
+export const recognized = extraction.extend({ contacts: resumeContacts });
 export type Suggestion = z.infer<typeof suggestion>;
 export const assessment = z.object({
   summary: z.string(),

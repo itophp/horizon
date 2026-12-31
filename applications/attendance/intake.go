@@ -35,6 +35,8 @@ type intakeLine struct {
 	SourceKey, Status, Issue                                       string
 }
 type checkinDetail struct {
+	Verify       string `json:"verify,omitempty"`
+	WorkCode     string `json:"workCode,omitempty"`
 	Exception    string `json:"exception,omitempty"`
 	StandardTime int64  `json:"standardTime,omitempty"`
 	GroupID      int64  `json:"groupId,omitempty"`
@@ -153,7 +155,9 @@ func (b *intakeBatch) match(people []port.Person) {
 			continue
 		}
 		r.EmployeeID = e.ID
-		if r.SourceNo != "" {
+		if b.connection == hrmConnection {
+			r.SourceKey = sourceDigest(hrmConnection, r.SourceNo)
+		} else if r.SourceNo != "" {
 			r.SourceKey = sourceDigest(r.DeviceID, r.SourceNo)
 		} else {
 			key := sourceDigest(r.DeviceID, r.PersonNo, r.PunchedAt, r.Direction, r.SourceType)
@@ -177,7 +181,7 @@ func (h *intakeHistory) compare(r intakeLine) (string, string) {
 		return "conflict", "mapping"
 	}
 	if prev, ok := h.seen[r.SourceKey]; ok {
-		if prev.EmployeeID != r.EmployeeID || prev.PersonNo != r.PersonNo || prev.PunchedAt != r.PunchedAt || prev.Direction != r.Direction || prev.Detail != r.Detail {
+		if prev.EmployeeID != r.EmployeeID || prev.PersonNo != r.PersonNo || prev.DeviceID != r.DeviceID || prev.PunchedAt != r.PunchedAt || prev.Direction != r.Direction || prev.Detail != r.Detail {
 			return "conflict", "changed"
 		}
 		return "duplicate", ""

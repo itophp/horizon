@@ -25,6 +25,28 @@ import { RegistrationGroup } from "./registration";
 
 const fieldsResult = z.object({ groups: z.array(group) });
 const receipt = z.object({ submitted: z.literal(true) });
+const linkKey = "hr.onboarding.supplement";
+
+// Bind a single scan to its cleaned history entry. A new visit to the bare
+// route must never pick up a previous employee's link.
+function restoredToken(entryKey: string) {
+  try {
+    const saved = window.sessionStorage.getItem(linkKey);
+    const prefix = `${entryKey}:`;
+    return saved?.startsWith(prefix) ? saved.slice(prefix.length) : "";
+  } catch {
+    return "";
+  }
+}
+
+function rememberToken(entryKey: string, token: string) {
+  try {
+    if (token) window.sessionStorage.setItem(linkKey, `${entryKey}:${token}`);
+    else window.sessionStorage.removeItem(linkKey);
+  } catch {
+    // A webview that blocks tab storage can still use the original scan.
+  }
+}
 
 // Some phone webviews expose getRandomValues without randomUUID.
 function submissionKey() {
@@ -193,7 +215,9 @@ export function EmployeeSupplementPage() {
   const { pathname, hash, search } = location;
   const navigate = useNavigate();
   const [entry, setEntry] = useState(location);
-  const [token, setToken] = useState(() => hash.slice(1));
+  const [token, setToken] = useState(() =>
+    hash || search ? hash.slice(1) : restoredToken(location.key),
+  );
   const [status, setStatus] = useState<"success" | "expired" | "changed">();
   const [groups, setGroups] = useState<Group[]>();
   const [error, setError] = useState<unknown>();
@@ -203,7 +227,8 @@ export function EmployeeSupplementPage() {
   // form before rendering any new scan, including in embedded phone browsers.
   if (entry !== location) {
     setEntry(location);
-    if (hash) {
+    // Only our own fragment removal should retain the form in memory.
+    if (hash || search || !entry.hash) {
       setToken(hash.slice(1));
       setStatus(undefined);
       setError(undefined);
@@ -213,8 +238,13 @@ export function EmployeeSupplementPage() {
   }
   // Wait for the parent router to subscribe to history before replacing it.
   useEffect(() => {
-    if (hash || search) void navigate(pathname, { replace: true });
-  }, [hash, search, navigate, pathname]);
+    if (hash || search) {
+      rememberToken(location.key, "");
+      void navigate(pathname, { replace: true });
+    } else {
+      rememberToken(location.key, valid ? token : "");
+    }
+  }, [hash, search, navigate, pathname, location.key, token, valid]);
   useEffect(() => {
     document.title = t("supplement.mobile.title");
   }, [t]);

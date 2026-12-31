@@ -39,6 +39,7 @@ RETURNING id;
 -- name: IAMUnlinkExternalIdentity :one
 UPDATE iam_external_identities SET revoked_at = now()
 WHERE iam_external_identities.id = $1 AND iam_external_identities.login_account_id = $2 AND revoked_at IS NULL
+AND provider_id NOT LIKE 'managed:%'
 AND EXISTS (SELECT 1 FROM iam_password_credentials credential WHERE credential.login_account_id = $2)
 RETURNING id;
 
@@ -47,7 +48,14 @@ WITH unscoped AS (DELETE FROM iam_login_sessions WHERE external_identity_id = $1
 DELETE FROM iam_sessions WHERE iam_sessions.external_identity_id = $1;
 
 -- name: IAMListExternalIdentities :many
-SELECT id, provider_id, linked_at, revoked_at FROM iam_external_identities WHERE login_account_id = $1 ORDER BY linked_at;
+SELECT id, provider_id, linked_at, revoked_at FROM iam_external_identities WHERE login_account_id = $1 AND provider_id NOT LIKE 'managed:%' ORDER BY linked_at;
+
+-- name: IAMLockDirectoryLogin :one
+SELECT login.id FROM iam_active_account_subjects member
+JOIN iam_login_accounts login ON login.id = member.login_account_id
+WHERE member.tenant_id = sqlc.arg(tenant_id) AND member.account_id = sqlc.arg(account_id)
+    AND login.realm = sqlc.arg(realm)
+FOR UPDATE OF login;
 
 -- name: IAMFindUnscopedExternalLogin :one
 SELECT login.id FROM iam_external_identities external
@@ -73,6 +81,7 @@ WHERE credential.login_account_id = sqlc.arg(login_id)
 AND EXISTS (
     SELECT 1 FROM iam_sessions session JOIN iam_external_identities external ON external.id = session.external_identity_id
     WHERE session.token_hash = sqlc.arg(session_hash) AND session.csrf_token = sqlc.arg(csrf_token)
+       AND external.provider_id NOT LIKE 'managed:%'
        AND session.created_at > clock_timestamp() - interval '5 minutes'
        AND session.expires_at > clock_timestamp() AND external.revoked_at IS NULL
        AND external.login_account_id = credential.login_account_id

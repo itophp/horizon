@@ -44,7 +44,7 @@
     "sourceText": "Generation instructions",
     "generate": "Generate with AI",
     "attachment": "Source file",
-    "attachmentHint": "One PNG, JPEG, WebP, Word (.docx), Excel (.xlsx), or PDF file, up to 2 MB.",
+    "attachmentHint": "One PNG, JPEG, WebP, Word (.docx), Excel (.xlsx), or PDF file up to 2 MiB. Each PDF page is sent as an image and requires a multimodal model.",
     "removeAttachment": "Remove file",
     "attachmentInvalid": "The file is unsupported, empty, too large, or could not be read.",
     "generated": "Generated and added to the draft.",

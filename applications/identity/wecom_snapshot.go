@@ -53,7 +53,7 @@ func (p Plugin) snapshotEntries() []registry.Entry {
 	}, "departments", "members", "revision", "departmentCount", "memberCount"))
 	read.Entities = []string{snapshotEntity, "department", "identity_wecom_account", "account", AccountProfileEntity, "login_account"}
 	if p.Employees != nil {
-		read.Entities = append(read.Entities, "hr_employee")
+		read.Entities = append(read.Entities, "hr_employee", "hr_person_number")
 	}
 	input := c.Object(map[string]*c.Schema{})
 	output := c.Object(map[string]*c.Schema{"revision": n, "departmentCount": n, "memberCount": n}, "revision", "departmentCount", "memberCount")

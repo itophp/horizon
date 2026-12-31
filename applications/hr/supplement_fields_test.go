@@ -58,6 +58,7 @@ func TestSupplementSchemaExcludesHiringAndVerificationFields(t *testing.T) {
 		{"jobId": 1}, {"job": "Manager"}, {"supervisorId": 1}, {"grade": "A"},
 		{"materialNotes": "verified"}, {"plannedDate": "2026-01-01"}, {"note": "HR"},
 		{"contacts": []any{object{"name": "Test", "departmentId": 2}}},
+		{"projects": []any{object{"projectName": "Private"}}},
 	} {
 		if schema.Validate(patch) == nil {
 			t.Fatalf("accepted restricted fields %v", patch)

@@ -33,6 +33,7 @@ const events = [
   "reload",
   "preview",
   "submit",
+  "cancel",
   "confirm",
   "provision",
   "prepare",
@@ -362,6 +363,30 @@ it("waits for the committed arrival and provisions with the new revision only", 
   expect(emit.mock.calls[1][2]?.ephemeral).toBe(true);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+it("keeps the cancellation reason in the dossier when the record has changed", async () => {
+  session.permissions.push("hr.onboarding.cancel");
+  const user = userEvent.setup();
+  const emit = vi.fn<RuntimeProps["emit"]>((_, __, options) =>
+    options?.onError?.("conflict"),
+  );
+  setup(record("draft"), emit);
+  await user.click(screen.getByRole("tab", { name: "Approval and arrival" }));
+  await user.click(screen.getByRole("button", { name: "Cancel onboarding" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const reason = dialog.getByRole("textbox", { name: "Reason" });
+  await user.type(reason, "Declined");
+  await user.click(dialog.getByRole("button", { name: "Cancel onboarding" }));
+  expect(await dialog.findByRole("alert")).toBeVisible();
+  expect(reason).toHaveValue("Declined");
+  expect(emit).toHaveBeenCalledTimes(1);
+  expect(emit.mock.calls[0][0]).toBe("cancel");
+  expect(emit.mock.calls[0][1]).toEqual({
+    id: "example-hire",
+    revision: 7,
+    reason: "Declined",
+    requestId: expect.any(String),
+  });
+});
 it("does not provision when confirmation is rejected", async () => {
   const user = userEvent.setup();
   const emit = vi.fn<RuntimeProps["emit"]>((_, __, options) =>
@@ -428,11 +453,13 @@ it("fills editable fields before creation, never takes the department from AI an
             group: "personal",
             values: { name: "Name from resume", departmentId: "5" },
             evidence: "Resume name",
+            page: 1,
           },
           {
             group: "education",
             values: { school: "School A" },
             evidence: "School A",
+            page: 2,
           },
         ],
       });
@@ -448,12 +475,19 @@ it("fills editable fields before creation, never takes the department from AI an
   setup(record(), emit, "intake");
   await user.click(screen.getByRole("button", { name: "New hire" }));
   expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByText(/Each PDF page is sent as an image/)).toBeVisible();
   await user.upload(
     await screen.findByLabelText("Upload resume"),
     new File(["test"], "resume.pdf", { type: "application/pdf" }),
   );
   const name = await screen.findByDisplayValue("Name from resume");
   expect(screen.getByDisplayValue("13900000000")).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "View extraction sources" }),
+  );
+  expect(
+    await screen.findByText(/Page 2 · AI transcription School A/),
+  ).toBeVisible();
   const submit = screen.getByRole("button", { name: "Create hire" });
   expect(submit).toBeDisabled();
   expect(emit.mock.calls.map(([event]) => event)).toEqual(["recognize"]);
@@ -622,12 +656,194 @@ it.each([
     screen.getByRole("button", { name: "Extract resume with AI" }),
   );
   const preview = await screen.findByRole("button", {
-    name: "Preview resume text",
+    name: "Preview PDF pages",
   });
   await user.click(preview);
   expect(await screen.findByText(message, { exact: false })).toBeVisible();
   expect(preview).toBeEnabled();
   expect(emit.mock.calls.map((v) => v[0])).toEqual(["prepare"]);
+});
+it("previews PDF pages privately and sends only selected page numbers for extraction", async () => {
+  session.permissions.push(
+    "assistant:use",
+    "hr.onboarding.save",
+    "hr.resume.prepare",
+    "hr.resume.extract",
+  );
+  const user = userEvent.setup();
+  const data = record("draft");
+  data.documents[0].name = "scan.PDF";
+  data.registration.groups.push(
+    {
+      key: "experience",
+      multiple: true,
+      fields: ["employer", "responsibility"],
+    },
+    {
+      key: "projects",
+      multiple: true,
+      fields: ["projectName", "role", "description"],
+    },
+  );
+  const job = {
+    employer: "Acme",
+    responsibility: "Design fixtures\nInspect parts",
+  };
+  const project = {
+    projectName: "New tooling",
+    role: "Lead",
+    description: "Design the prototype",
+  };
+  const pages = [
+    btoa("front"),
+    btoa("private"),
+    btoa("back"),
+    btoa("continued"),
+  ];
+  const emit = vi.fn<RuntimeProps["emit"]>((name, _, o) => {
+    if (name === "prepare") o?.onResult?.({ pages, contacts: {} });
+    if (name === "extract")
+      o?.onResult?.({
+        items: [
+          {
+            group: "personal",
+            values: { mobile: "13900000000" },
+            evidence: "13900000000",
+            page: 1,
+          },
+          {
+            group: "education",
+            values: { school: "School B" },
+            evidence: "School B",
+            page: 3,
+          },
+          {
+            group: "experience",
+            values: job,
+            evidence: Object.values(job).join("\n"),
+            page: 3,
+            endPage: 4,
+          },
+          {
+            group: "projects",
+            values: project,
+            evidence: Object.values(project).join("\n"),
+            page: 3,
+          },
+        ],
+      });
+    if (name === "save") o?.onResult?.({ id: data.id, revision: 8 });
+  });
+  setup(data, emit);
+  await user.click(screen.getByRole("tab", { name: "Resume and documents" }));
+  await user.click(
+    screen.getByRole("button", { name: "Extract resume with AI" }),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Preview PDF pages" }),
+  );
+  expect(
+    await screen.findByText(/full images of selected pages/),
+  ).toBeVisible();
+  expect(screen.queryByText(/Only selected text/)).toBeNull();
+  expect(
+    screen.getByRole("img", { name: "Preview of page 3" }),
+  ).toHaveAttribute("src", "data:image/jpeg;base64," + pages[2]);
+  await user.click(screen.getByRole("button", { name: "Preview of page 3" }));
+  const expanded = await screen.findByRole("dialog", {
+    name: "Preview of page 3",
+  });
+  expect(within(expanded).getByRole("img")).toHaveAttribute(
+    "src",
+    "data:image/jpeg;base64," + pages[2],
+  );
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(expanded).not.toBeInTheDocument());
+  const send = screen.getByRole("button", {
+    name: "Send selected pages and extract",
+  });
+  const all = screen.getByRole("checkbox", { name: /Select all pages/ });
+  await user.click(all);
+  expect(send).toBeDisabled();
+  await user.click(all);
+  await user.click(screen.getByRole("checkbox", { name: "Page 2" }));
+  expect(emit.mock.calls.map(([event]) => event)).toEqual(["prepare"]);
+  await user.click(send);
+  expect(emit.mock.calls[1].slice(0, 2)).toEqual([
+    "extract",
+    { id: "example-hire", revision: 7, fileId: 9, lines: [1, 3, 4] },
+  ]);
+  expect(
+    await screen.findByText("Page 3 · AI transcription School B"),
+  ).toBeVisible();
+  expect(screen.getByText(/Pages 3–4 · AI transcription Acme/)).toBeVisible();
+  expect(screen.getByText("Keeping current value")).toBeVisible();
+  await user.click(screen.getByText("Select all suggestions"));
+  await user.click(screen.getByRole("button", { name: "Apply selected (4)" }));
+  await user.click(screen.getByRole("tab", { name: "Background" }));
+  expect(screen.getByDisplayValue("School B")).toBeVisible();
+  expect(screen.getByLabelText("Responsibilities")).toHaveValue(
+    job.responsibility,
+  );
+  expect(screen.getByLabelText("Project name")).toHaveValue(
+    project.projectName,
+  );
+  expect(screen.getByLabelText("Project description")).toHaveValue(
+    project.description,
+  );
+  expect(emit.mock.calls.map(([event]) => event)).toEqual([
+    "prepare",
+    "extract",
+  ]);
+  await user.click(screen.getByRole("button", { name: "Save details" }));
+  await waitFor(() => expect(emit.mock.calls[2]?.[0]).toBe("save"));
+  expect(emit.mock.calls[2][1]).toMatchObject({
+    profile: {
+      experience: [job],
+      projects: [project],
+      mobile: data.profile.mobile,
+    },
+  });
+});
+it("retains HR projects while editing a supplemented dossier", async () => {
+  session.permissions.push("hr.onboarding.save");
+  const user = userEvent.setup();
+  const data = record("draft");
+  data.history.push({
+    event: "hr.onboarding.supplemented",
+    at: "2026-12-22T00:00:00Z",
+    revision: 7,
+  });
+  data.registration.groups.push({
+    key: "projects",
+    multiple: true,
+    fields: ["start", "end", "projectName", "role", "description"],
+  });
+  const project = {
+    start: "2023-02",
+    end: "2023-10",
+    projectName: "Pilot",
+    role: "Lead",
+    description: "Plan\nBuild",
+  };
+  const saved = { ...data, profile: { ...data.profile, projects: [project] } };
+  const emit = vi.fn<RuntimeProps["emit"]>((name, _, o) => {
+    if (name === "save") o?.onResult?.({ id: data.id, revision: 8 });
+  });
+  setup(saved, emit);
+  await user.click(screen.getByRole("tab", { name: "Background" }));
+  expect(screen.getByLabelText("Project description")).toHaveValue(
+    project.description,
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Add Project experience" }),
+  );
+  await user.type(screen.getAllByLabelText("Project name")[1], "New design");
+  await user.click(screen.getByRole("button", { name: "Save details" }));
+  await waitFor(() => expect(emit.mock.calls[0]?.[0]).toBe("save"));
+  expect(emit.mock.calls[0][1]).toMatchObject({
+    profile: { projects: [project, { projectName: "New design" }] },
+  });
 });
 it("previews selected lines, preserves manual values and writes only on save", async () => {
   session.permissions.push(

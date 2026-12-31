@@ -12,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	ar "horizon/foundation/kernel/applicationruntime"
 	c "horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/identity"
 )
 
@@ -199,8 +201,53 @@ func TestHROnboardingSupplementLifecycle(t *testing.T) {
 	issue["revision"] = saved["revision"]
 	issue["supplementToken"] = current
 	issued = f.run(t, hrSupplementLink, issue)
-	cancelled := f.run(t, "hr.onboarding.cancel", hrObj{"id": id, "revision": issued["revision"], "reason": "Cancelled"})
+	for range 2 {
+		res, err = f.gw.InvokeAnonymous(ctx, hrSupplementRead, "1.0.0", c.Input{"token": current}, "", "")
+		succeeded(t, res, err)
+	}
+	operator := f.account(t, "workspace-operator", "hr.onboarding.list", "hr.onboarding.cancel")
+	app := decodePayload[ar.ApplicationV2](t, f.ok(t, operator, "application.runtime.resolve", hrObj{"applicationId": "hr"}).Data)
+	ref := &c.RuntimeReference{ApplicationID: app.ID, PageID: "hr.workspace", MetadataVersion: app.MetadataVersion,
+		ApplicationVersion: app.ApplicationVersion, DefinitionDigest: app.DefinitionDigest,
+		InstallationRevision: app.InstallationRevision, CatalogRevision: app.CatalogRevision}
+	var version string
+	for _, provider := range app.Protocol.Providers {
+		if provider.ID == ref.PageID && provider.Capability.Name == "hr.onboarding.list" {
+			version = provider.Capability.Version
+		}
+	}
+	if version != "1.0.1" {
+		t.Fatalf("workspace list version = %q", version)
+	}
+	request := gateway.Request{Name: "hr.onboarding.list", Version: version, Origin: c.OriginAgent, Input: c.Input{"view": "all", "id": id}}
+	res, err = f.gw.Invoke(operator.ctx, request)
+	succeeded(t, res, err)
+	if decodePayload[hrObj](t, res.Data)["items"].([]any)[0].(hrObj)["revision"] != nil {
+		t.Fatal("the assistant received the workspace-only revision")
+	}
+	// The web provider pins its read version. The action also carries the page reference.
+	request.Origin = c.OriginHumanUI
+	res, err = f.gw.Invoke(operator.ctx, request)
+	succeeded(t, res, err)
+	list := decodePayload[hrObj](t, res.Data)
+	row := list["items"].([]any)[0].(hrObj)
+	if row["caseNo"] != id || row["revision"] != issued["revision"] || row["supplement"] != "waiting" {
+		t.Fatal("workspace did not return the current draft and its revision")
+	}
+	cancel := hrObj{"id": row["caseNo"], "revision": row["revision"], "reason": "Cancelled"}
+	res, err = f.call(t, outsider, "hr.onboarding.cancel", cancel)
+	rejected(t, res, err, "forbidden")
+	res, err = f.call(t, f.root, "hr.onboarding.cancel", hrObj{"id": id, "revision": saved["revision"], "reason": "Outdated"})
+	rejected(t, res, err, "conflict")
+	res, err = f.gw.Invoke(operator.ctx, gateway.Request{Name: "hr.onboarding.cancel", Version: "1.0.0",
+		Origin: c.OriginHumanUI, Runtime: ref, IdempotencyKey: "workspace-cancel", Input: cancel})
+	succeeded(t, res, err)
+	cancelled := decodePayload[hrObj](t, res.Data)
 	blocked(current)
+	list = f.run(t, "hr.onboarding.list", hrObj{"view": "cancelled", "id": id})
+	if list["draft"] != float64(0) || list["cancelled"] != float64(1) || list["items"].([]any)[0].(hrObj)["status"] != "cancelled" {
+		t.Fatal("cancelled case was not moved out of drafts")
+	}
 	issue["revision"] = cancelled["revision"]
 	issue["supplementToken"] = newSupplementToken()
 	res, err = f.call(t, f.root, hrSupplementLink, issue)

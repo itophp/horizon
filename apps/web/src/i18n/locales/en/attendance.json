@@ -1,4 +1,5 @@
 {
+  "legacyHrm": "Legacy HRM connection",
   "heading": "Attendance",
   "rules": "Attendance rules",
   "rowCount": "Records shown • {{count}}",

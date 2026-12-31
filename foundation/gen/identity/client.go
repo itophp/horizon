@@ -15,55 +15,57 @@ import (
 
 // Client is the "identity" service client.
 type Client struct {
-	SamlCallbackEndpoint           goa.Endpoint
-	CompleteSamlEndpoint           goa.Endpoint
-	FederationProvidersEndpoint    goa.Endpoint
-	StartFederationEndpoint        goa.Endpoint
-	CompleteFederationEndpoint     goa.Endpoint
-	TemporaryAccessEndpoint        goa.Endpoint
-	RequestTemporaryAccessEndpoint goa.Endpoint
-	ReviewTemporaryAccessEndpoint  goa.Endpoint
-	CancelTemporaryAccessEndpoint  goa.Endpoint
-	RevokeTemporaryAccessEndpoint  goa.Endpoint
-	ListSignInIdentitiesEndpoint   goa.Endpoint
-	SelectSignInIdentityEndpoint   goa.Endpoint
-	RedeemSignInInvitationEndpoint goa.Endpoint
-	LoginEndpoint                  goa.Endpoint
-	RequestRegistrationEndpoint    goa.Endpoint
-	CompleteRegistrationEndpoint   goa.Endpoint
-	RequestPasswordResetEndpoint   goa.Endpoint
-	CompletePasswordResetEndpoint  goa.Endpoint
-	MeEndpoint                     goa.Endpoint
-	LogoutEndpoint                 goa.Endpoint
-	RefreshSessionEndpoint         goa.Endpoint
-	SnapshotEndpoint               goa.Endpoint
+	SamlCallbackEndpoint                   goa.Endpoint
+	CompleteSamlEndpoint                   goa.Endpoint
+	FederationProvidersEndpoint            goa.Endpoint
+	StartFederationEndpoint                goa.Endpoint
+	CompleteFederationEndpoint             goa.Endpoint
+	CompleteFederationSecondFactorEndpoint goa.Endpoint
+	TemporaryAccessEndpoint                goa.Endpoint
+	RequestTemporaryAccessEndpoint         goa.Endpoint
+	ReviewTemporaryAccessEndpoint          goa.Endpoint
+	CancelTemporaryAccessEndpoint          goa.Endpoint
+	RevokeTemporaryAccessEndpoint          goa.Endpoint
+	ListSignInIdentitiesEndpoint           goa.Endpoint
+	SelectSignInIdentityEndpoint           goa.Endpoint
+	RedeemSignInInvitationEndpoint         goa.Endpoint
+	LoginEndpoint                          goa.Endpoint
+	RequestRegistrationEndpoint            goa.Endpoint
+	CompleteRegistrationEndpoint           goa.Endpoint
+	RequestPasswordResetEndpoint           goa.Endpoint
+	CompletePasswordResetEndpoint          goa.Endpoint
+	MeEndpoint                             goa.Endpoint
+	LogoutEndpoint                         goa.Endpoint
+	RefreshSessionEndpoint                 goa.Endpoint
+	SnapshotEndpoint                       goa.Endpoint
 }
 
 // NewClient initializes a "identity" service client given the endpoints.
-func NewClient(samlCallback, completeSaml, federationProviders, startFederation, completeFederation, temporaryAccess, requestTemporaryAccess, reviewTemporaryAccess, cancelTemporaryAccess, revokeTemporaryAccess, listSignInIdentities, selectSignInIdentity, redeemSignInInvitation, login, requestRegistration, completeRegistration, requestPasswordReset, completePasswordReset, me, logout, refreshSession, snapshot goa.Endpoint) *Client {
+func NewClient(samlCallback, completeSaml, federationProviders, startFederation, completeFederation, completeFederationSecondFactor, temporaryAccess, requestTemporaryAccess, reviewTemporaryAccess, cancelTemporaryAccess, revokeTemporaryAccess, listSignInIdentities, selectSignInIdentity, redeemSignInInvitation, login, requestRegistration, completeRegistration, requestPasswordReset, completePasswordReset, me, logout, refreshSession, snapshot goa.Endpoint) *Client {
 	return &Client{
-		SamlCallbackEndpoint:           samlCallback,
-		CompleteSamlEndpoint:           completeSaml,
-		FederationProvidersEndpoint:    federationProviders,
-		StartFederationEndpoint:        startFederation,
-		CompleteFederationEndpoint:     completeFederation,
-		TemporaryAccessEndpoint:        temporaryAccess,
-		RequestTemporaryAccessEndpoint: requestTemporaryAccess,
-		ReviewTemporaryAccessEndpoint:  reviewTemporaryAccess,
-		CancelTemporaryAccessEndpoint:  cancelTemporaryAccess,
-		RevokeTemporaryAccessEndpoint:  revokeTemporaryAccess,
-		ListSignInIdentitiesEndpoint:   listSignInIdentities,
-		SelectSignInIdentityEndpoint:   selectSignInIdentity,
-		RedeemSignInInvitationEndpoint: redeemSignInInvitation,
-		LoginEndpoint:                  login,
-		RequestRegistrationEndpoint:    requestRegistration,
-		CompleteRegistrationEndpoint:   completeRegistration,
-		RequestPasswordResetEndpoint:   requestPasswordReset,
-		CompletePasswordResetEndpoint:  completePasswordReset,
-		MeEndpoint:                     me,
-		LogoutEndpoint:                 logout,
-		RefreshSessionEndpoint:         refreshSession,
-		SnapshotEndpoint:               snapshot,
+		SamlCallbackEndpoint:                   samlCallback,
+		CompleteSamlEndpoint:                   completeSaml,
+		FederationProvidersEndpoint:            federationProviders,
+		StartFederationEndpoint:                startFederation,
+		CompleteFederationEndpoint:             completeFederation,
+		CompleteFederationSecondFactorEndpoint: completeFederationSecondFactor,
+		TemporaryAccessEndpoint:                temporaryAccess,
+		RequestTemporaryAccessEndpoint:         requestTemporaryAccess,
+		ReviewTemporaryAccessEndpoint:          reviewTemporaryAccess,
+		CancelTemporaryAccessEndpoint:          cancelTemporaryAccess,
+		RevokeTemporaryAccessEndpoint:          revokeTemporaryAccess,
+		ListSignInIdentitiesEndpoint:           listSignInIdentities,
+		SelectSignInIdentityEndpoint:           selectSignInIdentity,
+		RedeemSignInInvitationEndpoint:         redeemSignInInvitation,
+		LoginEndpoint:                          login,
+		RequestRegistrationEndpoint:            requestRegistration,
+		CompleteRegistrationEndpoint:           completeRegistration,
+		RequestPasswordResetEndpoint:           requestPasswordReset,
+		CompletePasswordResetEndpoint:          completePasswordReset,
+		MeEndpoint:                             me,
+		LogoutEndpoint:                         logout,
+		RefreshSessionEndpoint:                 refreshSession,
+		SnapshotEndpoint:                       snapshot,
 	}
 }
 
@@ -142,6 +144,23 @@ func (c *Client) StartFederation(ctx context.Context, p *StartFederationPayload)
 func (c *Client) CompleteFederation(ctx context.Context, p *CompleteFederationPayload) (res *FederationCompleteResult, err error) {
 	var ires any
 	ires, err = c.CompleteFederationEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*FederationCompleteResult), nil
+}
+
+// CompleteFederationSecondFactor calls the "complete_federation_second_factor"
+// endpoint of the "identity" service.
+// CompleteFederationSecondFactor may return the following errors:
+//   - "unauthenticated" (type *IAMProblem)
+//   - "rate_limited" (type *IAMProblem)
+//   - "unavailable" (type *IAMProblem)
+//   - "internal" (type *IAMProblem)
+//   - error: internal error
+func (c *Client) CompleteFederationSecondFactor(ctx context.Context, p *CompleteFederationSecondFactorPayload) (res *FederationCompleteResult, err error) {
+	var ires any
+	ires, err = c.CompleteFederationSecondFactorEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

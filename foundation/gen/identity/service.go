@@ -26,6 +26,9 @@ type Service interface {
 	StartFederation(context.Context, *StartFederationPayload) (res *FederationStartResult, err error)
 	// CompleteFederation implements complete_federation.
 	CompleteFederation(context.Context, *CompleteFederationPayload) (res *FederationCompleteResult, err error)
+	// Complete a browser-bound external sign-in challenge using a TOTP or recovery
+	// code.
+	CompleteFederationSecondFactor(context.Context, *CompleteFederationSecondFactorPayload) (res *FederationCompleteResult, err error)
 	// TemporaryAccess implements temporary_access.
 	TemporaryAccess(context.Context, *TemporaryAccessPayload) (res *TemporaryAccessWorkspace, err error)
 	// RequestTemporaryAccess implements request_temporary_access.
@@ -84,7 +87,7 @@ const ServiceName = "identity"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [22]string{"saml_callback", "complete_saml", "federation_providers", "start_federation", "complete_federation", "temporary_access", "request_temporary_access", "review_temporary_access", "cancel_temporary_access", "revoke_temporary_access", "list_sign_in_identities", "select_sign_in_identity", "redeem_sign_in_invitation", "login", "request_registration", "complete_registration", "request_password_reset", "complete_password_reset", "me", "logout", "refresh_session", "snapshot"}
+var MethodNames = [23]string{"saml_callback", "complete_saml", "federation_providers", "start_federation", "complete_federation", "complete_federation_second_factor", "temporary_access", "request_temporary_access", "review_temporary_access", "cancel_temporary_access", "revoke_temporary_access", "list_sign_in_identities", "select_sign_in_identity", "redeem_sign_in_invitation", "login", "request_registration", "complete_registration", "request_password_reset", "complete_password_reset", "me", "logout", "refresh_session", "snapshot"}
 
 type AccountRecord struct {
 	ID             int64
@@ -124,6 +127,15 @@ type CancelTemporaryAccessPayload struct {
 type CompleteFederationPayload struct {
 	State        string
 	Code         string
+	Cookie       string
+	MfaCode      *string
+	RecoveryCode *string
+}
+
+// CompleteFederationSecondFactorPayload is the payload type of the identity
+// service complete_federation_second_factor method.
+type CompleteFederationSecondFactorPayload struct {
+	State        string
 	Cookie       string
 	MfaCode      *string
 	RecoveryCode *string
@@ -179,6 +191,8 @@ type FederationCompleteResult struct {
 	Profile   *SessionProfile
 	Cookie    *string
 	LinkProof *string
+	// Browser-bound, single-use continuation for a required second factor.
+	MfaState *string
 }
 
 type FederationProvider struct {

@@ -7,18 +7,23 @@ import (
 )
 
 func RuntimeApplication() ar.ApplicationV2 {
+	return tabbedApplication("1.1.0", policyTab())
+}
+
+func tabbedApplication(release string, rules attendanceTab) ar.ApplicationV2 {
 	app := &ar.ApplicationV3{
-		SchemaVersion: "3.0", RuntimeCompatibility: "3.0", ID: "attendance", Version: "1.1.0",
+		SchemaVersion: "3.0", RuntimeCompatibility: "3.0", ID: "attendance", Version: release,
 		Source: "builtin:attendance", LabelKey: "attendance:heading", Permission: ar.AuthenticatedPermission, Route: "/attendance",
 	}
 	addAttendancePage(app, "self", "", "users", ar.AuthenticatedPermission, dayTab(true), reportTab(true))
 	addAttendancePage(app, "workbench", "/workbench", "dashboard", "attendance.workbench.open", dayTab(false), reportTab(false))
-	addAttendancePage(app, "settings", "/settings", "settings", "attendance.settings.open", policyTab(), syncTab())
+	addAttendancePage(app, "settings", "/settings", "settings", "attendance.settings.open", rules, syncTab())
 	return ar.ApplicationV2{Protocol: app, SchemaVersion: app.SchemaVersion, ID: app.ID, Version: app.Version, MetadataVersion: "1", Source: app.Source, RuntimeCompatibility: app.RuntimeCompatibility, LabelKey: app.LabelKey, Permission: app.Permission, Route: app.Route}
 }
 
 type attendanceTab struct {
 	id, permission string
+	hintKey        string
 	data           []ar.DataSpec
 	providers      []ar.Provider
 	body           []ar.Node
@@ -83,7 +88,11 @@ func addAttendancePage(app *ar.ApplicationV3, name, path, icon, permission strin
 		panel := runtimeBlock("panel-"+tab.id, "layout-tab-panel", "", object{"tab": tab.id})
 		permit := hasGrant(tab.permission)
 		panel.Layout.Visible = &permit
-		info := runtimeBlock("hint-"+tab.id, "text", "", object{"textKey": "attendance:helpTabs." + tab.id, "className": "muted-text"})
+		hint := tab.hintKey
+		if hint == "" {
+			hint = "attendance:helpTabs." + tab.id
+		}
+		info := runtimeBlock("hint-"+tab.id, "text", "", object{"textKey": hint, "className": "muted-text"})
 		panel.Layout.Children[0].Component.Content = gridContent("content-"+tab.id, append([]ar.Node{info}, tab.body...)...)
 		panels.Children = append(panels.Children, panel)
 	}

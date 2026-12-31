@@ -9,7 +9,32 @@ import (
 	"horizon/applications/hr"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/plugin"
+	"horizon/foundation/system/navigation"
 )
+
+func TestAttendanceMenusUnderPersonnel(t *testing.T) {
+	var contributor navigation.PositionContributor = attendance.Plugin{}
+	positions := contributor.MenuPositions()
+	personnel := (hr.Plugin{}).MenuPositions()["hr/hr.dashboard"]
+	used := map[string]bool{}
+	for _, app := range []ar.ApplicationV2{attendance.LegacyRuntimeApplication(), attendance.RuntimeApplication()} {
+		for _, item := range app.Protocol.Navigation {
+			key := app.ID + "/" + item.PageID
+			pos, ok := positions[key]
+			if !ok || pos.Domain != "hr" || pos.DomainLabel != personnel.DomainLabel || pos.DomainIcon != personnel.DomainIcon ||
+				pos.DomainOrder != personnel.DomainOrder || pos.Workspace != personnel.Workspace ||
+				pos.Group != "attendance" || pos.GroupLabel.ZhCN != "考勤" || pos.GroupLabel.En != "Attendance" {
+				t.Errorf("unexpected position for %s in %s: %+v", key, app.Version, pos)
+			}
+			used[key] = true
+		}
+	}
+	for key := range positions {
+		if !used[key] {
+			t.Errorf("unknown attendance menu key %s", key)
+		}
+	}
+}
 
 func TestAttendanceRuntimeMenus(t *testing.T) {
 	// The HR dependency registers the shared workforce month picker in deployment.

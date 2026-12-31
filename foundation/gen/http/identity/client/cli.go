@@ -131,9 +131,9 @@ func BuildStartFederationPayload(identityStartFederationBody *string) (*identity
 		}
 		err = json.Unmarshal([]byte(*identityStartFederationBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"providerId\": \"O\",\n      \"purpose\": \"link\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"providerId\": \"managed:F\",\n      \"purpose\": \"link\"\n   }'")
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.providerId", body.ProviderID, "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.providerId", body.ProviderID, "^(managed:)?[a-zA-Z][a-zA-Z0-9_-]{0,39}$"))
 		if !(body.Purpose == "login" || body.Purpose == "link") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.purpose", body.Purpose, []any{"login", "link"}))
 		}
@@ -195,6 +195,53 @@ func BuildCompleteFederationPayload(identityCompleteFederationBody *string, iden
 	v := &identity.CompleteFederationPayload{
 		State:        body.State,
 		Code:         body.Code,
+		MfaCode:      body.MfaCode,
+		RecoveryCode: body.RecoveryCode,
+	}
+	v.Cookie = cookie
+
+	return v, nil
+}
+
+// BuildCompleteFederationSecondFactorPayload builds the payload for the
+// identity complete_federation_second_factor endpoint from CLI flags.
+func BuildCompleteFederationSecondFactorPayload(identityCompleteFederationSecondFactorBody *string, identityCompleteFederationSecondFactorCookie *string) (*identity.CompleteFederationSecondFactorPayload, error) {
+	var err error
+	var body CompleteFederationSecondFactorRequestBody
+	{
+		if identityCompleteFederationSecondFactorBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*identityCompleteFederationSecondFactorBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"mfaCode\": \"576560\",\n      \"recoveryCode\": \"740808a1ea1c92a7cd2a2a4ca0f54872\",\n      \"state\": \"7b372b903bc46e6576c250495dcf2b3fcd19510fbcf28d40e32da34a07b32d8b\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.state", body.State, "^[a-f0-9]{64}$"))
+		if body.MfaCode != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.mfaCode", *body.MfaCode, "^[0-9]{6}$"))
+		}
+		if body.RecoveryCode != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.recoveryCode", *body.RecoveryCode, "^[a-f0-9]{32}$"))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cookie string
+	{
+		if identityCompleteFederationSecondFactorCookie == nil {
+			return nil, fmt.Errorf("missing required flag --cookie")
+		}
+		cookie = *identityCompleteFederationSecondFactorCookie
+		if utf8.RuneCountInString(cookie) > 16384 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("cookie", cookie, utf8.RuneCountInString(cookie), 16384, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &identity.CompleteFederationSecondFactorPayload{
+		State:        body.State,
 		MfaCode:      body.MfaCode,
 		RecoveryCode: body.RecoveryCode,
 	}

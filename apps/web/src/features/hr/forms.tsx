@@ -45,7 +45,7 @@ const sections = [
   { name: "family", groups: ["family", "contacts"], icon: UserRound },
   {
     name: "background",
-    groups: ["education", "experience", "certificates"],
+    groups: ["education", "experience", "projects", "certificates"],
     icon: FileText,
   },
 ];

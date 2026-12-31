@@ -19,7 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DirectoryReference } from "@/features/application-runtime/protocol/directory-reference";
 import { EditorDialog, ErrorBanner } from "@/features/identity/shared";
-import { ack, accessResult, type Dossier, isFilled } from "./contract";
+import { CancelOnboarding } from "./cancel-onboarding";
+import { ack, accessResult, type Dossier, isFilled, textOf } from "./contract";
 import type { Actions } from "./runtime";
 
 type Decision = "submit" | "confirm" | "reschedule" | "cancel";
@@ -90,11 +91,10 @@ export function Handling({
   );
   const act = form.handleSubmit((input) =>
     api.run(decision ?? "", async (signal) => {
-      if (!decision) return;
+      if (!decision || decision === "cancel") return;
       if (
         (decision === "confirm" && !input.actualDate) ||
-        (decision === "reschedule" && !input.arrivalDate) ||
-        (["cancel", "reschedule"].includes(decision) && !input.reason)
+        (decision === "reschedule" && (!input.arrivalDate || !input.reason))
       ) {
         form.setError("root", { message: "required" });
         return;
@@ -120,9 +120,7 @@ export function Handling({
         const extra =
           decision === "submit"
             ? { previewId: approval.previewId }
-            : decision === "cancel"
-              ? { reason: input.reason }
-              : { arrivalDate: input.arrivalDate, reason: input.reason };
+            : { arrivalDate: input.arrivalDate, reason: input.reason };
         await api.request(decision, { ...key, ...extra }, ack, signal, true);
       }
       setDecision(undefined);
@@ -253,7 +251,14 @@ export function Handling({
             </Button>
           )}
       </div>
-      {decision && (
+      {decision === "cancel" && (
+        <CancelOnboarding
+          api={api}
+          target={{ ...key, name: textOf(record.profile.name) }}
+          close={() => show(undefined)}
+        />
+      )}
+      {decision && decision !== "cancel" && (
         <EditorDialog
           open
           onOpenChange={(open) => {
@@ -278,7 +283,7 @@ export function Handling({
                 <Input type="date" required {...form.register("arrivalDate")} />
               </FormField>
             )}
-            {(decision === "reschedule" || decision === "cancel") && (
+            {decision === "reschedule" && (
               <FormField label={t("reason")}>
                 <Textarea
                   required
@@ -302,11 +307,7 @@ export function Handling({
               >
                 {t("back")}
               </Button>
-              <Button
-                type="submit"
-                variant={decision === "cancel" ? "destructive" : "default"}
-                disabled={busy}
-              >
+              <Button type="submit" disabled={busy}>
                 <CheckCircle2 />
                 {t(decision)}
               </Button>

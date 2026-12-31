@@ -44,6 +44,14 @@ type CompleteFederationRequestBody struct {
 	RecoveryCode *string `form:"recoveryCode,omitempty" json:"recoveryCode,omitempty" xml:"recoveryCode,omitempty"`
 }
 
+// CompleteFederationSecondFactorRequestBody is the type of the "identity"
+// service "complete_federation_second_factor" endpoint HTTP request body.
+type CompleteFederationSecondFactorRequestBody struct {
+	State        *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	MfaCode      *string `form:"mfaCode,omitempty" json:"mfaCode,omitempty" xml:"mfaCode,omitempty"`
+	RecoveryCode *string `form:"recoveryCode,omitempty" json:"recoveryCode,omitempty" xml:"recoveryCode,omitempty"`
+}
+
 // RequestTemporaryAccessRequestBody is the type of the "identity" service
 // "request_temporary_access" endpoint HTTP request body.
 type RequestTemporaryAccessRequestBody struct {
@@ -128,6 +136,8 @@ type RefreshSessionRequestBody struct {
 type CompleteSamlResponseBody struct {
 	Profile   *SessionProfileResponseBody `form:"profile,omitempty" json:"profile,omitempty" xml:"profile,omitempty"`
 	LinkProof *string                     `form:"linkProof,omitempty" json:"linkProof,omitempty" xml:"linkProof,omitempty"`
+	// Browser-bound, single-use continuation for a required second factor.
+	MfaState *string `form:"mfaState,omitempty" json:"mfaState,omitempty" xml:"mfaState,omitempty"`
 }
 
 // FederationProvidersResponseBody is the type of the "identity" service
@@ -145,6 +155,17 @@ type StartFederationResponseBody struct {
 type CompleteFederationResponseBody struct {
 	Profile   *SessionProfileResponseBody `form:"profile,omitempty" json:"profile,omitempty" xml:"profile,omitempty"`
 	LinkProof *string                     `form:"linkProof,omitempty" json:"linkProof,omitempty" xml:"linkProof,omitempty"`
+	// Browser-bound, single-use continuation for a required second factor.
+	MfaState *string `form:"mfaState,omitempty" json:"mfaState,omitempty" xml:"mfaState,omitempty"`
+}
+
+// CompleteFederationSecondFactorResponseBody is the type of the "identity"
+// service "complete_federation_second_factor" endpoint HTTP response body.
+type CompleteFederationSecondFactorResponseBody struct {
+	Profile   *SessionProfileResponseBody `form:"profile,omitempty" json:"profile,omitempty" xml:"profile,omitempty"`
+	LinkProof *string                     `form:"linkProof,omitempty" json:"linkProof,omitempty" xml:"linkProof,omitempty"`
+	// Browser-bound, single-use continuation for a required second factor.
+	MfaState *string `form:"mfaState,omitempty" json:"mfaState,omitempty" xml:"mfaState,omitempty"`
 }
 
 // TemporaryAccessResponseBody is the type of the "identity" service
@@ -434,6 +455,38 @@ type CompleteFederationUnavailableResponseBody struct {
 // CompleteFederationInternalResponseBody is the type of the "identity" service
 // "complete_federation" endpoint HTTP response body for the "internal" error.
 type CompleteFederationInternalResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// CompleteFederationSecondFactorUnauthenticatedResponseBody is the type of the
+// "identity" service "complete_federation_second_factor" endpoint HTTP
+// response body for the "unauthenticated" error.
+type CompleteFederationSecondFactorUnauthenticatedResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// CompleteFederationSecondFactorRateLimitedResponseBody is the type of the
+// "identity" service "complete_federation_second_factor" endpoint HTTP
+// response body for the "rate_limited" error.
+type CompleteFederationSecondFactorRateLimitedResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// CompleteFederationSecondFactorUnavailableResponseBody is the type of the
+// "identity" service "complete_federation_second_factor" endpoint HTTP
+// response body for the "unavailable" error.
+type CompleteFederationSecondFactorUnavailableResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// CompleteFederationSecondFactorInternalResponseBody is the type of the
+// "identity" service "complete_federation_second_factor" endpoint HTTP
+// response body for the "internal" error.
+type CompleteFederationSecondFactorInternalResponseBody struct {
 	Code  string                       `form:"code" json:"code" xml:"code"`
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
@@ -1248,6 +1301,7 @@ type PermissionGrantRequestBody struct {
 func NewCompleteSamlResponseBody(res *identity.FederationCompleteResult) *CompleteSamlResponseBody {
 	body := &CompleteSamlResponseBody{
 		LinkProof: res.LinkProof,
+		MfaState:  res.MfaState,
 	}
 	if res.Profile != nil {
 		body.Profile = marshalIdentitySessionProfileToSessionProfileResponseBody(res.Profile)
@@ -1283,6 +1337,21 @@ func NewStartFederationResponseBody(res *identity.FederationStartResult) *StartF
 func NewCompleteFederationResponseBody(res *identity.FederationCompleteResult) *CompleteFederationResponseBody {
 	body := &CompleteFederationResponseBody{
 		LinkProof: res.LinkProof,
+		MfaState:  res.MfaState,
+	}
+	if res.Profile != nil {
+		body.Profile = marshalIdentitySessionProfileToSessionProfileResponseBody(res.Profile)
+	}
+	return body
+}
+
+// NewCompleteFederationSecondFactorResponseBody builds the HTTP response body
+// from the result of the "complete_federation_second_factor" endpoint of the
+// "identity" service.
+func NewCompleteFederationSecondFactorResponseBody(res *identity.FederationCompleteResult) *CompleteFederationSecondFactorResponseBody {
+	body := &CompleteFederationSecondFactorResponseBody{
+		LinkProof: res.LinkProof,
+		MfaState:  res.MfaState,
 	}
 	if res.Profile != nil {
 		body.Profile = marshalIdentitySessionProfileToSessionProfileResponseBody(res.Profile)
@@ -1891,6 +1960,58 @@ func NewCompleteFederationUnavailableResponseBody(res *identity.IAMProblem) *Com
 // the result of the "complete_federation" endpoint of the "identity" service.
 func NewCompleteFederationInternalResponseBody(res *identity.IAMProblem) *CompleteFederationInternalResponseBody {
 	body := &CompleteFederationInternalResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalIdentityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
+// NewCompleteFederationSecondFactorUnauthenticatedResponseBody builds the HTTP
+// response body from the result of the "complete_federation_second_factor"
+// endpoint of the "identity" service.
+func NewCompleteFederationSecondFactorUnauthenticatedResponseBody(res *identity.IAMProblem) *CompleteFederationSecondFactorUnauthenticatedResponseBody {
+	body := &CompleteFederationSecondFactorUnauthenticatedResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalIdentityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
+// NewCompleteFederationSecondFactorRateLimitedResponseBody builds the HTTP
+// response body from the result of the "complete_federation_second_factor"
+// endpoint of the "identity" service.
+func NewCompleteFederationSecondFactorRateLimitedResponseBody(res *identity.IAMProblem) *CompleteFederationSecondFactorRateLimitedResponseBody {
+	body := &CompleteFederationSecondFactorRateLimitedResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalIdentityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
+// NewCompleteFederationSecondFactorUnavailableResponseBody builds the HTTP
+// response body from the result of the "complete_federation_second_factor"
+// endpoint of the "identity" service.
+func NewCompleteFederationSecondFactorUnavailableResponseBody(res *identity.IAMProblem) *CompleteFederationSecondFactorUnavailableResponseBody {
+	body := &CompleteFederationSecondFactorUnavailableResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalIdentityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
+// NewCompleteFederationSecondFactorInternalResponseBody builds the HTTP
+// response body from the result of the "complete_federation_second_factor"
+// endpoint of the "identity" service.
+func NewCompleteFederationSecondFactorInternalResponseBody(res *identity.IAMProblem) *CompleteFederationSecondFactorInternalResponseBody {
+	body := &CompleteFederationSecondFactorInternalResponseBody{
 		Code: res.Code,
 	}
 	if res.Issue != nil {
@@ -2999,6 +3120,19 @@ func NewCompleteFederationPayload(body *CompleteFederationRequestBody, cookie st
 	return v
 }
 
+// NewCompleteFederationSecondFactorPayload builds a identity service
+// complete_federation_second_factor endpoint payload.
+func NewCompleteFederationSecondFactorPayload(body *CompleteFederationSecondFactorRequestBody, cookie string) *identity.CompleteFederationSecondFactorPayload {
+	v := &identity.CompleteFederationSecondFactorPayload{
+		State:        *body.State,
+		MfaCode:      body.MfaCode,
+		RecoveryCode: body.RecoveryCode,
+	}
+	v.Cookie = cookie
+
+	return v
+}
+
 // NewTemporaryAccessPayload builds a identity service temporary_access
 // endpoint payload.
 func NewTemporaryAccessPayload(cookie string) *identity.TemporaryAccessPayload {
@@ -3244,7 +3378,7 @@ func ValidateStartFederationRequestBody(body *StartFederationRequestBody) (err e
 		err = goa.MergeErrors(err, goa.MissingFieldError("purpose", "body"))
 	}
 	if body.ProviderID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.providerId", *body.ProviderID, "^[a-zA-Z][a-zA-Z0-9_-]{0,39}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.providerId", *body.ProviderID, "^(managed:)?[a-zA-Z][a-zA-Z0-9_-]{0,39}$"))
 	}
 	if body.Purpose != nil {
 		if !(*body.Purpose == "login" || *body.Purpose == "link") {
@@ -3273,6 +3407,24 @@ func ValidateCompleteFederationRequestBody(body *CompleteFederationRequestBody) 
 		if utf8.RuneCountInString(*body.Code) > 4096 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.code", *body.Code, utf8.RuneCountInString(*body.Code), 4096, false))
 		}
+	}
+	if body.MfaCode != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.mfaCode", *body.MfaCode, "^[0-9]{6}$"))
+	}
+	if body.RecoveryCode != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.recoveryCode", *body.RecoveryCode, "^[a-f0-9]{32}$"))
+	}
+	return
+}
+
+// ValidateCompleteFederationSecondFactorRequestBody runs the validations
+// defined on CompleteFederationSecondFactorRequestBody
+func ValidateCompleteFederationSecondFactorRequestBody(body *CompleteFederationSecondFactorRequestBody) (err error) {
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.State != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.state", *body.State, "^[a-f0-9]{64}$"))
 	}
 	if body.MfaCode != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.mfaCode", *body.MfaCode, "^[0-9]{6}$"))

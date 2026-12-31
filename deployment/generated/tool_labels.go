@@ -140,6 +140,7 @@ var ToolLabels = map[string][]string{
 	"file.list.read@1.0.0":                                    {"File", "Files", "List", "Read", "列表", "文件", "读取"},
 	"file.upload@1.0.0":                                       {"File", "Files", "Upload", "上传", "文件"},
 	"hr.onboarding.list@1.0.0":                                {"List", "Onboarding case", "入职单", "列表"},
+	"hr.onboarding.list@1.0.1":                                {"List", "Onboarding case", "入职单", "列表"},
 	"identity.account.create@1.0.0":                           {"Account", "Accounts", "Create", "创建", "账号"},
 	"identity.account.delete@1.0.0":                           {"Account", "Accounts", "Delete", "删除", "账号"},
 	"identity.account.options@1.0.0":                          {"Account", "Accounts", "View Filter Options", "查看筛选选项", "账号"},

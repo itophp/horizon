@@ -1,10 +1,22 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, CheckCheck, ScanText, FileCheck2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCheck,
+  ScanText,
+  FileCheck2,
+  ZoomIn,
+} from "lucide-react";
 import { ApiError } from "@/api/client/request";
 import { Alert } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { EditorDialog, ErrorBanner } from "@/features/identity/shared";
 import {
   extraction,
@@ -29,13 +41,63 @@ type Props = {
 };
 type Prepared = z.infer<typeof prepared>;
 
-export function ResumeError({ error }: { error: unknown }) {
+export function PageEvidence({ item }: { item: Suggestion }) {
+  const { t } = useTranslation("hr");
+  const { page, endPage, evidence } = item;
+  return t(endPage ? "ai.pageRangeSource" : "ai.pageSource", {
+    page,
+    endPage,
+    text: evidence,
+  });
+}
+
+function PagePreview({ page, image }: { page: number; image: string }) {
+  const { t } = useTranslation("hr");
+  const src = `data:image/jpeg;base64,${image}`;
+  const title = t("ai.pagePreview", { page });
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            className="relative h-auto w-full p-1"
+          />
+        }
+        aria-label={title}
+      >
+        <img
+          className="h-52 w-full object-contain"
+          src={src}
+          alt={title}
+          loading="lazy"
+        />
+        <ZoomIn className="absolute end-2 bottom-2 size-6 rounded bg-background/90 p-1" />
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogTitle>{title}</DialogTitle>
+        <div className="max-h-[75dvh] overflow-auto">
+          <img className="w-full" src={src} alt={title} />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ResumeError({
+  error,
+  newHire = false,
+}: {
+  error: unknown;
+  newHire?: boolean;
+}) {
   const { t } = useTranslation("hr");
   if (!(error instanceof ApiError) || error.issue)
     return <ErrorBanner error={error} />;
   const message =
     error.code === "ai_attachment_invalid"
-      ? t("ai.unreadable")
+      ? t(newHire ? "intake.unreadable" : "ai.unreadable")
       : error.code === "ai_pdf_unavailable"
         ? t("ai.pdfUnavailable")
         : undefined;
@@ -64,8 +126,8 @@ export function ResumeReview({
   close,
 }: Props) {
   const { t } = useTranslation("hr");
-  const [text, setText] = useState<Prepared>();
-  const [lines, setLines] = useState<number[]>([]);
+  const [preview, setPreview] = useState<Prepared>();
+  const [selected, setSelected] = useState<number[]>([]);
   const [items, setItems] = useState<Suggestion[]>();
   const [accepted, setAccepted] = useState<number[]>([]);
   const payload = {
@@ -74,6 +136,8 @@ export function ResumeReview({
     fileId: source.id,
   };
   const busy = !!api.busy;
+  const pdf = preview ? "pages" in preview : /\.pdf$/i.test(source.name);
+  const rows = preview && ("pages" in preview ? preview.pages : preview.lines);
   function selectAll(rows: unknown[]) {
     return rows.map((_, i) => i);
   }
@@ -85,20 +149,20 @@ export function ResumeReview({
   function prepare() {
     void api.run("prepare", async (signal) => {
       const data = await api.request("prepare", payload, prepared, signal);
-      setText(data);
-      setLines(selectAll(data.lines));
+      setPreview(data);
+      setSelected(selectAll("pages" in data ? data.pages : data.lines));
     });
   }
   function extract() {
     void api.run("extract", async (signal) => {
-      if (!text) return;
+      if (!preview) return;
       const result = await api.request(
         "extract",
-        { ...payload, lines: lines.map((i) => i + 1) },
+        { ...payload, lines: selected.map((i) => i + 1) },
         extraction,
         signal,
       );
-      const contacts = Object.entries(text.contacts).map(
+      const contacts = Object.entries(preview.contacts).map(
         ([key, value]): Suggestion => ({
           group: "personal",
           values: { [key]: value },
@@ -131,37 +195,43 @@ export function ResumeReview({
     >
       <div className="grid min-w-0 gap-4 text-sm">
         {!!api.error && <ResumeError error={api.error} />}
-        {!text ? (
+        {!rows ? (
           <p>{t("ai.support")}</p>
         ) : !items ? (
           <div className="grid gap-3">
-            <p>{t("ai.disclosure")}</p>
+            <p>{t(pdf ? "ai.pageDisclosure" : "ai.disclosure")}</p>
             <label className="flex items-center gap-2 font-medium">
               <Checkbox
-                checked={lines.length === text.lines.length}
-                onCheckedChange={(v) =>
-                  setLines(v ? selectAll(text.lines) : [])
-                }
+                checked={selected.length === rows.length}
+                onCheckedChange={(v) => setSelected(v ? selectAll(rows) : [])}
                 disabled={busy}
               />
-              {t("ai.allLines", { count: lines.length })}
+              {t(pdf ? "ai.allPages" : "ai.allLines", {
+                count: selected.length,
+              })}
             </label>
-            <div className="grid max-h-[42vh] gap-1 overflow-auto rounded-lg border p-2">
-              {text.lines.map((line, i) => (
-                <label
-                  key={i}
-                  className="flex items-start gap-3 rounded px-2 py-1.5 hover:bg-muted"
-                >
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={lines.includes(i)}
-                    onCheckedChange={() => setLines(toggle(lines, i))}
-                    disabled={busy}
-                  />
-                  <span className="whitespace-pre-wrap wrap-anywhere">
-                    {line}
-                  </span>
-                </label>
+            <div
+              className={
+                pdf
+                  ? "grid max-h-[48dvh] grid-cols-2 gap-3 overflow-auto p-1 sm:grid-cols-3"
+                  : "grid max-h-[42vh] gap-1 overflow-auto rounded-lg border p-2"
+              }
+            >
+              {rows.map((row, i) => (
+                <div key={i} className="min-w-0">
+                  <label className="flex items-start gap-3 rounded px-2 py-1.5 hover:bg-muted">
+                    <Checkbox
+                      className="mt-0.5"
+                      checked={selected.includes(i)}
+                      onCheckedChange={() => setSelected(toggle(selected, i))}
+                      disabled={busy}
+                    />
+                    <span className="whitespace-pre-wrap wrap-anywhere">
+                      {pdf ? t("ai.page", { page: i + 1 }) : row}
+                    </span>
+                  </label>
+                  {pdf && <PagePreview page={i + 1} image={row} />}
+                </div>
               ))}
             </div>
           </div>
@@ -212,7 +282,11 @@ export function ResumeReview({
                       </span>
                     ))}
                     <span className="whitespace-pre-wrap rounded-md bg-muted p-2 text-xs leading-relaxed wrap-anywhere text-muted-foreground">
-                      {t("ai.source", { text: item.evidence })}
+                      {item.page ? (
+                        <PageEvidence item={item} />
+                      ) : (
+                        t("ai.source", { text: item.evidence })
+                      )}
                     </span>
                   </span>
                 </label>
@@ -229,19 +303,19 @@ export function ResumeReview({
           >
             {t("back")}
           </Button>
-          {!text ? (
+          {!preview ? (
             <Button type="button" disabled={busy} onClick={prepare}>
               <ScanText />
-              {t("prepare")}
+              {t(pdf ? "ai.preparePages" : "prepare")}
             </Button>
           ) : !items ? (
             <Button
               type="button"
-              disabled={busy || !lines.length}
+              disabled={busy || !selected.length}
               onClick={extract}
             >
               <FileCheck2 />
-              {t(busy ? "ai.reading" : "ai.send")}
+              {t(busy ? "ai.reading" : pdf ? "ai.sendPages" : "ai.send")}
             </Button>
           ) : (
             <Button type="button" disabled={!accepted.length} onClick={apply}>

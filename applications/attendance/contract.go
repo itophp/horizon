@@ -58,6 +58,7 @@ func (p Plugin) Entries() []registry.Entry {
 	entries = append(entries, p.requestEntries()...)
 	entries = append(entries, p.resultEntries()...)
 	entries = append(entries, p.policyEntries()...)
+	entries = append(entries, p.checkinRuleEntries()...)
 	for i := range entries {
 		d := &entries[i].Definition
 		if d.Permission != "" || d.Authorization == c.AuthorizationAuthenticated {
