@@ -789,22 +789,60 @@ func requestFrom(card *approval.Approval, trace dbgen.CapInvocationTraceRow, inp
 	}
 }
 
-// SourceEvents returns the event names declared by the same application for
-// the object of an already authorized read. A subscription never gives the
-// subscriber access to the producer's input, output or event payload.
-func (g *Gateway) SourceEvents(source contracts.Definition) []string {
-	names := []string{}
-	if !source.ReadOnly || source.Entity == "" || source.Application == "" {
-		return names
+// sourceProducers is the common contract for discovery, dispatch and resume.
+// An event name alone cannot identify the kind of object being reported.
+func sourceProducers(source contracts.Definition, definitions []contracts.Definition) map[string][]string {
+	if !source.ReadOnly || source.Application == "" || source.Entity == "" || source.ObjectKey == "" {
+		return nil
 	}
-	for _, producer := range g.registry.All() {
-		if producer.Application == source.Application && producer.Installation == source.Installation &&
-			producer.Entity == source.Entity && !producer.ReadOnly {
-			names = append(names, producer.ObjectEvents...)
+	events := make(map[string][]string)
+	for i := range definitions {
+		p := &definitions[i]
+		if p.ReadOnly || p.Application != source.Application || p.Installation != source.Installation ||
+			p.Entity != source.Entity || p.ObjectKey != source.ObjectKey {
+			continue
+		}
+		for _, event := range p.ObjectEvents {
+			if len(source.ReadEvents) > 0 && !slices.Contains(source.ReadEvents, event) {
+				continue
+			}
+			events[event] = append(events[event], p.Key())
 		}
 	}
+	return events
+}
+
+// SourceEvents returns candidates for an already authorized read. The
+// subscription never grants access to a producer's input, output or payload.
+func (g *Gateway) SourceEvents(source contracts.Definition) []string {
+	names := []string{}
+	for event := range sourceProducers(source, g.registry.All()) {
+		names = append(names, event)
+	}
 	slices.Sort(names)
-	return slices.Compact(names)
+	return names
+}
+
+// ObjectEventBindings is the immutable deployment's routing snapshot for a
+// subscriber. Keys are exact read versions, event names and producer versions.
+// The subscriber still authorizes the configured read under the live identity.
+func (g *Gateway) ObjectEventBindings() map[string]map[string][]string {
+	definitions := g.registry.All()
+	routes := make(map[string]map[string][]string)
+	for i := range definitions {
+		source := &definitions[i]
+		if source.ReadOnly && source.ObjectKey != "" {
+			if events := sourceProducers(*source, definitions); len(events) != 0 {
+				routes[source.Key()] = events
+			}
+		}
+	}
+	return routes
+}
+
+// MatchesObjectEvent rechecks a previously queued event on resumption.
+func (g *Gateway) MatchesObjectEvent(source contracts.Definition, event, producer string) bool {
+	return slices.Contains(sourceProducers(source, g.registry.All())[event], producer)
 }
 
 // Definitions is the catalogs a caller may use.

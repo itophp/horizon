@@ -48,12 +48,15 @@ func (p Plugin) intakeEntries() []registry.Entry {
 	for i := range entries {
 		d := &entries[i].Definition
 		d.Entity = batchEntity
-		d.ObjectEvents = d.SuccessEvents
 		d.Entities = []string{batchEntity}
 		switch d.Name {
+		case batchGetName:
+			d.ObjectKey = batchEntity
 		case wecomFetchName, hrmFetchName:
 			d.Kind = c.KindService
 		case devicePreviewName, deviceCommitName, wecomRecordName, wecomSyncName, hrmRecordName, hrmSyncName:
+			d.ObjectKey = batchEntity
+			d.ObjectEvents = d.SuccessEvents
 			d.Entities = append(d.Entities, punchEntity, "hr_employee")
 		}
 	}

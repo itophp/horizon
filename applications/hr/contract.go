@@ -134,19 +134,29 @@ func (p Plugin) Entries() []registry.Entry {
 	entries = append(entries, p.departureWeComEntries()...)
 	for i := range entries {
 		d := &entries[i].Definition
-		// Event lookups must use the primary record's ID. A template draft,
-		// linked account, membership or forwarded change has its own key.
-		switch d.Entity {
-		case onboarding, employee, agreementEntity, serviceEntity, catalogEntity, performanceEntity,
-			payTypeEntity, payerEntity, payPlanEntity, salaryEntity, settlementEntity:
-			for _, event := range d.SuccessEvents {
-				switch event {
-				case "hr.template.prepared", "hr.agreement.templatePrepared",
-					"hr.provisioning.accountCreated", "hr.provisioning.assigned", "hr.lifecycle.requested":
-					continue
-				}
-				d.ObjectEvents = append(d.ObjectEvents, event)
-			}
+		// The aggregate ID must address the read directly. A pay-type change
+		// uses a pay-type ID, not the employee ID expected by its read. Salary
+		// changes use change IDs, not payroll assignment IDs. Agreement events
+		// name a contract UUID, while agreement history takes an employee ID.
+		// A file, version or template also cannot be located by a dossier ID alone.
+		switch d.Name {
+		case listName, getName, createName, saveName, cancelName, rescheduleName,
+			previewName, storePreviewName, submitName, reserveName, releaseName, issueSupplementName,
+			supplementName, uploadName, inspectName, confirmName, recordName, provisionName, claimName, receiptName,
+			staffGetName, rosterImportName, completeEmployeeName, planName, evaluateName,
+			reminderGetExpiryName, reminderSetExpiryName, serviceGetName, selfRequestName,
+			payerGetName, payerCreateName, payPlanGetName, payPlanRequestName, payPlanReviewName, payPlanApplyName,
+			settlementGetName, settlementSaveName, settlementReviewName, settlementPayName, settlementAdjustName:
+			d.ObjectKey = d.Entity
+			d.ObjectEvents = d.SuccessEvents
+		case provisionGetName:
+			d.ObjectKey = onboarding
+			d.ReadEvents = []string{"hr.onboarding.confirmed", "hr.arrival.completed", "hr.provisioning.checked",
+				"hr.provisioning.claimed", "hr.provisioning.received", "hr.provisioning.bound"}
+		case bindName:
+			d.ObjectKey, d.ObjectEvents = onboarding, []string{"hr.provisioning.bound"}
+		case serviceDecideName:
+			d.ObjectKey, d.ObjectEvents = serviceEntity, []string{"hr.service.decided"}
 		}
 		if len(d.Entities) == 0 {
 			d.Entities = []string{onboarding}

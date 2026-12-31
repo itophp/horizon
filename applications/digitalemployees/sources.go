@@ -1,6 +1,7 @@
 package digitalemployees
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"maps"
@@ -71,7 +72,7 @@ func (m *Module) actions(ctx context.Context, q *dbgen.Queries, tenant string, r
 }
 
 func eventsFor(gw *gateway.Gateway, d contracts.Definition) []string {
-	if id := d.Input.Properties["id"]; d.ReadOnly && id != nil && (id.Type == "integer" || id.Type == "string") {
+	if d.ReadOnly && d.ObjectKey != "" {
 		return gw.SourceEvents(d)
 	}
 	return []string{}
@@ -163,10 +164,12 @@ func (m *Module) checkSources(ctx context.Context, q *dbgen.Queries, tenant stri
 			}
 		}
 	}
-	events := eventsFor(m.gw.Load(), src)
-	for _, event := range c.Events {
-		if !slices.Contains(events, event) {
-			return none, contracts.Invalid("enum", "events", "")
+	if configuring && len(c.Events) != 0 {
+		events := eventsFor(m.gw.Load(), src)
+		for _, event := range c.Events {
+			if !slices.Contains(events, event) {
+				return none, contracts.Invalid("enum", "events", "")
+			}
 		}
 	}
 	// For an event-only lookup the object id is supplied by the outbox.
@@ -208,15 +211,9 @@ func lookupInput(c PostConfig, d contracts.Definition, object string) (contracts
 	return in, d.Input.Validate(in)
 }
 
-func lookup(ctx context.Context, gw *gateway.Gateway, c PostConfig, object, ref string, depth int) (map[string]any, contracts.Input, error) {
-	defs, err := gw.AgentDefinitionsFor(ctx, []string{c.Source})
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(defs) != 1 || !defs[0].ReadOnly || !eligible(defs[0]) || !c.permits(c.Source) {
-		return nil, nil, contracts.Problem("forbidden")
-	}
-	d := defs[0]
+// d is the exact read resolved by checkRunSource for this principal and
+// post. Gateway independently enforces live authorization on every invocation.
+func lookup(ctx context.Context, gw *gateway.Gateway, d contracts.Definition, c PostConfig, object, ref string, depth int) (any, contracts.Input, error) {
 	in, err := lookupInput(c, d, object)
 	if err != nil {
 		return nil, nil, err
@@ -228,13 +225,25 @@ func lookup(ctx context.Context, gw *gateway.Gateway, c PostConfig, object, ref 
 	if r.Status != contracts.StatusSucceeded {
 		return nil, nil, r.Problem()
 	}
-	raw, err := json.Marshal(r.Data)
+	data, err := normalizeObservation(r.Data)
 	if err != nil {
 		return nil, nil, err
 	}
-	var data map[string]any
-	if err = json.Unmarshal(raw, &data); err != nil {
-		return nil, nil, err
-	}
 	return data, in, nil
+}
+
+// Gateway outputs can be typed structs, slices or scalar values. Preserve
+// their JSON shape and numeric precision, including IDs larger than 2^53.
+func normalizeObservation(output any) (any, error) {
+	raw, err := json.Marshal(output)
+	if err != nil {
+		return nil, err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var data any
+	if err := decoder.Decode(&data); err != nil {
+		return nil, err
+	}
+	return data, nil
 }

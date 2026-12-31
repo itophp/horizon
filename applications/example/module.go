@@ -53,7 +53,13 @@ func (m *Module) Entries() []registry.Entry {
 		{Definition: assessmentDefinition(), Handler: contracts.Handler{Execute: m.assess}},
 	}, m.orderEntries()...)
 	for i := range entries {
-		entries[i].Definition.ObjectEvents = entries[i].Definition.SuccessEvents
+		d := &entries[i].Definition
+		switch d.Name {
+		case "example.record.get", "example.record.assess", "example.record.create", "example.record.archive",
+			"example.order.get", "example.order.create", "example.order.update", "example.order.batchUpdate":
+			d.ObjectKey = d.Entity
+			d.ObjectEvents = d.SuccessEvents
+		}
 	}
 	return entries
 }

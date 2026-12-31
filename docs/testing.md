@@ -15,7 +15,7 @@
 
 1. `check-rules` 和 `ci-fast` 运行 `go test -count=1 -run '^TestAIAccess' ./deployment`。使用整个部署的注册结果，核对每个版本的授权点、无权限拒绝、实际注册表筛选、受保护字段、审批策略、已发布工具条件和 Go 代码中显式的来源判断。反例验证相同来源声明下添加私有标签仍会被发现。
 2. `test-integration` 在隔离 PostgreSQL 运行 `TestAIAccessEffectiveDirectory` 和 `TestAIAccessResourceScope`。先启用测试部署中的目标应用，再比较同一身份经 Gateway、固定版本和 Agent 工具适配器得到的目录及授权结构。真实创建项目，比较成员内外记录、字段、直接 ID、成员移除后的旧工具和无权限账号。另跑 `TestCapabilityChannelParity` 的渠道和审批回归。
-3. 含人事应用的工作树另用 `go test -count=1 -tags=integration,hrintegration -run '^Test(AIAccess|HRArrivalGate|DigitalEmployeeHROnboarding)' ./tests/integration`，仍须显式设置隔离的 `TEST_DATABASE_URL`。使用应用实际执行器和 SQL，企微和模型调用由本地测试适配器替代。检查原业务审批撤销、跨租户拒绝、相同单号、工号搜索、返回字段及事件消费。用同一已发布 Agent 同时绑定入职、花名册、试用期、合同、提醒、月报和服务请求七项查询，逐项对比工具结果和人工查询。
+3. 含人事应用的工作树另用 `go test -count=1 -tags=integration,hrintegration -run '^Test(AIAccess|HRArrivalGate|DigitalEmployeeHR|DigitalEmployeeArraySource|DigitalEmployeeRemovedObject)' ./tests/integration`，仍须显式设置隔离的 `TEST_DATABASE_URL`。使用应用实际执行器和 SQL，企微和模型调用由本地测试适配器替代。检查原业务审批撤销、跨租户拒绝、相同单号、工号搜索、返回字段及事件消费。用同一已发布 Agent 同时绑定入职、花名册、试用期、合同、提醒、月报和服务请求七项查询，逐项对比工具结果和人工查询。分别创建指标、绩效模板、岗位和职级，核对不同对象的同名事件不会串线。移除数字员工后核对删除事件仍发布且旧订阅不再入队，上传文件核对数组结果、空列表和本人数据范围。
 4. 发生差异先核实真正的调用条件并列明理由和影响，按[同权整改记录](ai-access-review.md)处理。不得批量重录清单来消除失败。经确认调整具体项时，在同一变更中更新对应记录和实测，消除差异后删除对应的差异记录。目录与条件对比不覆盖所有间接判断、SQL、前端或模型行为，仍须为受影响的业务入口补真实正反例。
 
 ## 浏览器执行范围

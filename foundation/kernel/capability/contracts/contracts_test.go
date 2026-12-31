@@ -33,8 +33,11 @@ func TestDefinitionValidation(t *testing.T) {
 		"bad risk":             func(d *Definition) { d.Risk = "extreme" },
 		"bad approval":         func(d *Definition) { d.Approval = "maybe" },
 		"write without key":    func(d *Definition) { d.Idempotency.Required = false },
-		"foreign object event": func(d *Definition) { d.ObjectEvents = []string{"example.record.other"} },
-		"missing object":       func(d *Definition) { d.ObjectEvents = d.SuccessEvents; d.Entity = "" },
+		"foreign object event": func(d *Definition) { d.ObjectKey = "record"; d.ObjectEvents = []string{"example.record.other"} },
+		"missing object":       func(d *Definition) { d.ObjectKey = "record"; d.ObjectEvents = d.SuccessEvents; d.Entity = "" },
+		"unkeyed event":        func(d *Definition) { d.ObjectEvents = d.SuccessEvents },
+		"unbound producer":     func(d *Definition) { d.ObjectKey = "record" },
+		"no id on query":       func(d *Definition) { d.ReadOnly = true; d.SuccessEvents = nil; d.ObjectKey = "record" },
 		"write without event":  func(d *Definition) { d.SuccessEvents = nil },
 	}
 	for name, mutate := range cases {

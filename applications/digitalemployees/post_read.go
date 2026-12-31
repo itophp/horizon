@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -200,18 +201,48 @@ func (m *Module) checkRunAccess(ctx context.Context, p *identity.Principal, row 
 	if p.Account.ID != row.ActorID || p.IdentityBindingID != row.BindingID {
 		return contracts.Problem("forbidden")
 	}
-	if _, err := m.checkSources(ctx, dbgen.New(m.Pool), p.TenantID, c, false); err != nil {
+	d, err := m.checkRunSource(ctx, row, c)
+	if err != nil {
 		return err
 	}
 	if row.ObservationDigest == "" && string(row.Steps) == "[]" {
 		return nil
 	}
-	data, _, err := lookup(ctx, m.gw.Load(), c, row.ObjectRef, "", 0)
+	data, _, err := lookup(ctx, m.gw.Load(), d, c, row.ObjectRef, "", 0)
 	if err != nil {
 		return err
 	}
-	if emptyObservation(data) && row.State != "unchanged" {
+	if emptyObservation(data, d) && row.State != "unchanged" {
 		return contracts.Problem("forbidden")
 	}
 	return nil
+}
+
+// Work can outlive the deployment that queued it. Validate its actual
+// producer before a new lookup, including delayed reviews and draft access.
+// An obsolete subscription on a post must not disable unrelated valid events.
+func (m *Module) checkRunSource(ctx context.Context, row db.DigitalEmployeeRun, c PostConfig) (contracts.Definition, error) {
+	d, err := m.checkSources(ctx, dbgen.New(m.Pool), row.TenantID, c, false)
+	if err != nil {
+		return d, err
+	}
+	if d.Entity != c.SourceEntity {
+		return d, contracts.Problem("conflict")
+	}
+	if row.EventKey == "" {
+		return d, nil
+	}
+	v, err := db.New(m.Pool).SourceProducer(ctx, db.SourceProducerParams{
+		TenantID: row.TenantID, EventID: row.EventKey, AggregateType: c.SourceEntity, AggregateID: row.ObjectRef,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return d, contracts.Problem("conflict")
+	}
+	if err != nil {
+		return d, err
+	}
+	if !slices.Contains(c.Events, v.EventType) || !m.gw.Load().MatchesObjectEvent(d, v.EventType, v.Capability+"@"+v.CapabilityVersion) {
+		return d, contracts.Problem("conflict")
+	}
+	return d, nil
 }

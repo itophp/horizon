@@ -105,6 +105,11 @@ func (p performanceService) entries() []registry.Entry {
 	for i := range records {
 		d := &records[i].Definition
 		d.Entity = performanceEntity
+		switch d.Name {
+		case prefix + "get", prefix + "create", prefix + "update", prefix + "activate":
+			d.ObjectKey = p.kind
+			d.ObjectEvents = d.SuccessEvents
+		}
 		d.Entities = []string{performanceEntity}
 	}
 	return records

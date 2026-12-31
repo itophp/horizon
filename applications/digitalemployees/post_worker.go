@@ -2,6 +2,8 @@ package digitalemployees
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -40,8 +42,12 @@ func (m *Module) runPosts(ctx context.Context, gw *gateway.Gateway) {
 	q := db.New(m.Pool)
 	var wg sync.WaitGroup
 	wg.Go(func() {
+		routes, routeErr := json.Marshal(gw.ObjectEventBindings())
 		pollQueue(ctx, advance, func() error {
-			if err := dispatchSources(ctx, q, gw); err != nil {
+			if routeErr != nil {
+				return routeErr
+			}
+			if err := dispatchSources(ctx, q, gw, routes); err != nil {
 				return err
 			}
 			due, err := q.ListRunSchedules(ctx)
@@ -125,12 +131,32 @@ func (m *Module) executeRun(ctx context.Context, gw *gateway.Gateway, q *db.Quer
 	return send("finish", stepResult{answer: answer, digest: digest})
 }
 
-func emptyObservation(data map[string]any) bool {
-	if len(data) == 0 {
+func emptyObservation(data any, source contracts.Definition) bool {
+	switch value := data.(type) {
+	case nil:
 		return true
+	case []any:
+		return len(value) == 0
+	case map[string]any:
+		if len(value) == 0 {
+			return true
+		}
+		items, present := value["items"]
+		if !present {
+			return false
+		}
+		rows, array := items.([]any)
+		if items != nil && (!array || len(rows) != 0) {
+			return false
+		}
+		// Counts, filter options and other list metadata are not evidence
+		// of visible rows. Only an explicitly keyed record with a declared
+		// and returned ID can remain visible without its detail items.
+		return source.ObjectKey == "" || source.Output == nil ||
+			source.Output.Properties["id"] == nil || value["id"] == nil
+	default:
+		return false
 	}
-	rows, ok := data["items"].([]any)
-	return ok && len(rows) == 0
 }
 
 func (m *Module) perform(ctx context.Context, gw *gateway.Gateway, q *db.Queries, row db.DigitalEmployeeRun, send func(string, stepResult) error) (string, string, bool, error) {
@@ -148,20 +174,24 @@ func (m *Module) perform(ctx context.Context, gw *gateway.Gateway, q *db.Queries
 	if err != nil {
 		return "", "", false, err
 	}
-	def, err := m.checkSources(delegated, dbgen.New(m.Pool), row.TenantID, c, false)
+	d, err := m.checkRunSource(delegated, row, c)
 	if err != nil {
 		return "", "", false, err
-	}
-	if def.Entity != c.SourceEntity {
-		return "", "", false, contracts.Problem("conflict")
 	}
 	ref := "digitalEmployee:" + strconv.FormatInt(row.ID, 10)
-	data, in, err := lookup(delegated, gw, c, row.ObjectRef, ref, int(row.TriggerDepth))
+	data, in, err := lookup(delegated, gw, d, c, row.ObjectRef, ref, int(row.TriggerDepth))
 	if err != nil {
 		return "", "", false, err
 	}
-	digest := contracts.Digest(data)
-	if emptyObservation(data) {
+	// Hash the same JSON sent to the Agent. Object results retain their
+	// existing digest without forcing arrays or scalars into a wrapper.
+	facts, err := json.Marshal(data)
+	if err != nil {
+		return "", "", false, err
+	}
+	sum := sha256.Sum256(facts)
+	digest := hex.EncodeToString(sum[:])
+	if emptyObservation(data, d) {
 		return "", digest, true, nil
 	}
 	if row.TriggerKind == "interval" {
@@ -174,10 +204,6 @@ func (m *Module) perform(ctx context.Context, gw *gateway.Gateway, q *db.Queries
 		}
 	}
 	c.Parameters = in
-	facts, err := json.Marshal(data)
-	if err != nil {
-		return "", "", false, err
-	}
 	path := append(snapshot.Callers, row.PostID)
 	answer, err := executeAgents(ctx, m.ai.Load(), gw, ref, int(row.TriggerDepth), path, c, agents, string(facts), authorize, func(step AgentStep) error {
 		// The source response is transient. The step log only contains the
@@ -289,7 +315,7 @@ func schedule(ctx context.Context, q *db.Queries, row db.DigitalEmployeeRun) err
 	return q.SetSchedule(ctx, db.SetScheduleParams{TenantID: row.TenantID, ID: row.ID})
 }
 
-func dispatchSources(ctx context.Context, q *db.Queries, gw *gateway.Gateway) error {
+func dispatchSources(ctx context.Context, q *db.Queries, gw *gateway.Gateway, routes []byte) error {
 	var failures []error
 	due, err := q.DuePosts(ctx)
 	if err != nil {
@@ -300,7 +326,7 @@ func dispatchSources(ctx context.Context, q *db.Queries, gw *gateway.Gateway) er
 			failures = append(failures, err)
 		}
 	}
-	events, err := q.ListIncoming(ctx)
+	events, err := q.ListIncoming(ctx, routes)
 	if err != nil {
 		return err
 	}

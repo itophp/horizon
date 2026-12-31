@@ -4,10 +4,12 @@ package tests
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +21,137 @@ import (
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 )
+
+func TestDigitalEmployeeArraySource(t *testing.T) {
+	type data = map[string]any
+	const source = "file.list.read"
+	const ref = source + "@1.0.0"
+	owner, pool, admin := digitalEmployeeFixture(t)
+	const username = "file-observer"
+	account := createIAMGovernanceUser(t, owner, username)
+	seedTenantRole(t, pool, "tenant-a", username, admin.ID, account, []*genidentity.PermissionGrant{
+		{Permission: "file.upload", Effect: "allow", Scope: "OWN"},
+		{Permission: source, Effect: "allow", Scope: "OWN"},
+		{Permission: "file.delete", Effect: "allow", Scope: "OWN"},
+		{Permission: "digitalEmployee.agent.list", Effect: "allow", Scope: "ALL"},
+		{Permission: "digitalEmployee.source.list", Effect: "allow", Scope: "ALL"},
+		{Permission: "digitalEmployee.run.start", Effect: "allow", Scope: "ALL"},
+		{Permission: "digitalEmployee.run.get", Effect: "allow", Scope: "ALL"},
+		{Permission: "digitalEmployee.draft.get", Effect: "allow", Scope: "ALL"},
+		{Permission: "assistant:use", Effect: "allow", Scope: "ALL"},
+	})
+	observer := loginTenantIAM(t, owner.handler, username, "tenant-a")
+	observed := make(chan string, 1)
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req taskTestChat
+		var payload struct{ Facts string }
+		if json.NewDecoder(r.Body).Decode(&req) != nil || len(req.Messages) == 0 ||
+			json.Unmarshal([]byte(req.Messages[len(req.Messages)-1].Content), &payload) != nil {
+			t.Error("missing observation payload")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		select {
+		case observed <- payload.Facts:
+		default:
+			t.Error("unexpected duplicate observation")
+		}
+		taskTestReply(t, w, req, "", nil, "File list checked")
+	}))
+	defer model.Close()
+	saveAIConfig(t, owner, 0, data{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "local-only"})
+	publishTeamTestAgent(t, owner, 1, "file-reader", data{"tools": []string{ref}})
+	agents := []string{"file-reader@1"}
+	options := decodeData[struct{ Items []struct{ Ref string } }](t, observer.invoke(t, "digitalEmployee.source.list", data{"agents": agents, "keyword": ref}, true))
+	if len(options.Items) != 1 || options.Items[0].Ref != ref {
+		t.Fatal("the authorized file list is not selectable")
+	}
+	post := trialWrite(t, owner, "post.save", data{
+		"name": "File review", "role": "File reader", "goal": "Check visible files", "scope": "Own files", "criteria": "Names", "limits": "Read only",
+		"mode": "main", "agents": agents, "source": ref, "allow": []string{ref}, "deny": []string{}, "triggers": []string{"manual"}, "events": []string{},
+	})
+	upload := func(client iamClient, name string) int64 {
+		t.Helper()
+		return decodeData[struct{ ID int64 }](t, client.invoke(t, "file.upload", data{
+			"name": name, "purpose": "attachment", "content": base64.StdEncoding.EncodeToString([]byte(name)),
+		}, true)).ID
+	}
+	upload(owner, "outside-scope.txt")
+	h := projectHarnessForPool(t, pool, admin)
+	principal, err := h.iam.PrincipalForTask(t.Context(), "tenant-a", account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := projectActor{id: account, name: username, ctx: identity.WithPrincipal(t.Context(), principal)}
+	iam := identity.New(pool, false)
+	core := governance.New(pool, iam, governance.Options{
+		EncryptionKey: []byte("01234567890123456789012345678901"), StorageRoot: t.TempDir(), PublicWorkspace: "tenant-a",
+	})
+	_, start := deploymentHandlerWithRuntime(app.System{}, core, iam)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	start(ctx)
+	run := func(want string) int64 {
+		t.Helper()
+		id := trialWrite(t, observer, "run.start", data{"id": post, "revision": 1, "trigger": "test"})
+		tick := time.NewTicker(50 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			var state, failure, digest string
+			if err := pool.QueryRow(ctx, `SELECT state,failure,observation_digest FROM digital_employee_runs
+				WHERE tenant_id='tenant-a' AND post_id=$1 AND id=$2 AND actor_id=$3`, post, id, account).Scan(&state, &failure, &digest); err != nil {
+				t.Fatal(err)
+			}
+			if state != "queued" && state != "running" {
+				if state != want || digest == "" {
+					t.Fatalf("expected %s with a digest, got %s (%s)", want, state, failure)
+				}
+				checkSucceeded(t, observer.invoke(t, "digitalEmployee.run.get", data{"id": id}, true))
+				return id
+			}
+			select {
+			case <-ctx.Done():
+				t.Fatal("file observation did not finish")
+			case <-tick.C:
+			}
+		}
+	}
+	read := func() []data {
+		t.Helper()
+		human := decodeData[[]data](t, observer.invoke(t, source, data{}, true))
+		direct, err := h.callWith(t, actor, source, data{}, "", contracts.OriginAgent)
+		if !reflect.DeepEqual(human, decodePayload[[]data](t, succeeded(t, direct, err).Data)) {
+			t.Fatal("the human and direct agent received different file lists")
+		}
+		return human
+	}
+	if files := read(); files == nil || len(files) != 0 {
+		t.Fatal("the observer must start with an empty scoped file list")
+	}
+	empty := run("unchanged")
+	if len(observed) != 0 {
+		t.Fatal("an empty array should not reach the model")
+	}
+	trialReject(t, observer.invoke(t, "digitalEmployee.draft.get", data{"id": empty}, true), "not_found")
+	file := upload(observer, "visible.txt")
+	files := read()
+	if len(files) != 1 || files[0]["id"] != float64(file) || files[0]["name"] != "visible.txt" {
+		t.Fatal("the scoped file list is missing the real upload or includes another user's file")
+	}
+	id := run("succeeded")
+	select {
+	case facts := <-observed:
+		var got []data
+		if json.Unmarshal([]byte(facts), &got) != nil || !reflect.DeepEqual(got, files) {
+			t.Fatal("the post changed the shape or contents of the authorized file list")
+		}
+	default:
+		t.Fatal("the non-empty array never reached the model")
+	}
+	checkSucceeded(t, observer.invoke(t, "digitalEmployee.draft.get", data{"id": id}, true))
+	checkSucceeded(t, observer.invoke(t, "file.delete", data{"id": file}, true))
+	trialReject(t, observer.invoke(t, "digitalEmployee.draft.get", data{"id": id}, true), "forbidden")
+}
 
 func TestDigitalEmployeeAgentTools(t *testing.T) {
 	for _, all := range []bool{false, true} {
