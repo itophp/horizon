@@ -10,7 +10,6 @@ import {
   aiRuns,
   aiStatus,
   capabilityApprovals,
-  capabilityDecide,
 } from "@/api/generated/baseline";
 import { streamAIRun } from "@/api/client/ai-stream";
 import type {
@@ -23,13 +22,11 @@ import { readQueryData } from "@/lib/query-state";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useSession } from "@/features/identity/auth";
 import { useCapabilityKey } from "@/features/capabilities/shared";
-import { useAiKey } from "./shared";
+import { useAiKey, useRefreshAfterTools } from "./shared";
 import { useStartJob } from "./background-jobs";
 import type { DecideApproval } from "./secure-approval";
-import {
-  useRecordApprovalResult,
-  type ApprovalResultReference,
-} from "./approval-results";
+import type { ApprovalResultReference } from "./approval-results";
+import { useApprovalDecision } from "./secure-delivery";
 
 // The workbench remains mounted while the settings page publishes a new version.
 export const workbenchStatusMeta = {
@@ -69,7 +66,7 @@ export function useWorkbench({
   const historyActive = visible && !!sessionId;
   const location = useLocation();
   const client = useQueryClient();
-  const recordApprovalResult = useRecordApprovalResult();
+  const { decideApproval, delivery } = useApprovalDecision();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [file, setFile] = useState<File>();
@@ -98,6 +95,7 @@ export function useWorkbench({
   const teamKey = useAiKey("team");
   const invocationsKey = useCapabilityKey("invocations");
   const job = useStartJob();
+  const refreshAfterTools = useRefreshAfterTools();
 
   const status = useQuery({
     queryKey: statusKey,
@@ -294,6 +292,7 @@ export function useWorkbench({
       );
       if (abort.signal.aborted) return;
       receivedRun = true;
+      refreshAfterTools(result.invocations.map(({ capability }) => capability));
       setTurns((current) =>
         current.map((turn) =>
           turn.id === replyId
@@ -371,15 +370,7 @@ export function useWorkbench({
     setDeciding(true);
     setError(null);
     try {
-      const result = await capabilityDecide(approval.id, {
-        approve,
-        note,
-        ...(secureInput && { secureInput }),
-      });
-      if (result.status !== 200) {
-        throw new ApiError("unavailable", result.status);
-      }
-      await recordApprovalResult(approval, result.data);
+      if (!(await decideApproval(approval, approve, note, secureInput))) return;
       const belongsToApproval = (turn: Turn) =>
         turn.run?.invocations.some(
           (invocation) => invocation.invocationId === approval.invocationId,
@@ -450,6 +441,7 @@ export function useWorkbench({
     busy,
     stopped,
     deciding,
+    delivery,
     error,
     approval,
     detachedResult,

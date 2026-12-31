@@ -16,7 +16,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -102,12 +101,18 @@ func requestDetailSchema(item *contracts.Schema) *contracts.Schema {
 		"role": contracts.Text(), "content": contracts.Text(), "redacted": contracts.Bool(),
 		"toolCallId": contracts.Text(), "toolCalls": {Type: "array", Items: call},
 	}, "role")
+	receipt := contracts.Object(map[string]*contracts.Schema{
+		"capability": contracts.Text(), "version": contracts.Text(), "status": contracts.Text(),
+		"durationMs": contracts.Int(0, 1<<53), "input": contracts.Text(), "output": contracts.Text(),
+		"invocationId": contracts.Text(), "errorCode": contracts.Text(),
+		"approvalId": contracts.Int(1, 1<<53), "toolCallId": contracts.Text(),
+	}, "capability", "version", "status", "durationMs", "input", "output")
 	detail := *item
 	detail.Properties = maps.Clone(item.Properties)
 	detail.Properties["traceStatus"] = contracts.Enum("available", "disabled", "missing", "expired", "error")
 	detail.Properties["trace"] = contracts.Object(map[string]*contracts.Schema{
 		"request": {Type: "array", Items: message}, "response": {Type: "array", Items: message},
-		"partial": contracts.Bool(),
+		"partial": contracts.Bool(), "capabilityCalls": {Type: "array", Items: receipt},
 	}, "request", "response", "partial")
 	return &detail
 }
@@ -471,8 +476,7 @@ func rowsQuery(ctx context.Context, core *governance.Core, principal *identity.P
 			if row.SessionRef != "" {
 				out["sessionRef"] = row.SessionRef
 			}
-			meta, _ := gateway.CurrentInvocation(ctx)
-			if meta.Origin == contracts.OriginHumanUI && row.DepartmentID == principal.Account.DepartmentID && principal.Can("assistant:use") {
+			if userProjection(ctx) && row.DepartmentID == principal.Account.DepartmentID && principal.Can("assistant:use") {
 				if err := addExchange(ctx, core, principal, row, out); err != nil {
 					return nil, err
 				}

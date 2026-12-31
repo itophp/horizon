@@ -74,7 +74,7 @@ func (r *Report) CheckFixture(f Fixture) {
 			a.Expected = &e
 			for _, set := range []string{e.Admin, e.Reader} {
 				if strings.Contains(set, "W") && !slices.Contains(a.Selected, "human-ui") ||
-					strings.Contains(set, "A") && (!slices.Contains(a.Selected, "agent") || slices.Contains(a.Restrictions, "protected_output")) ||
+					strings.Contains(set, "A") && (!slices.Contains(a.Selected, "agent") || (slices.Contains(a.Restrictions, "protected_output") && !slices.Contains(a.Restrictions, "secure_form"))) ||
 					strings.Contains(set, "M") && (slices.Contains(a.Restrictions, "secure_form") || slices.Contains(a.Restrictions, "session-required")) {
 					r.Fail(r.Fixture, a.Ref, "ineligible_source")
 					break

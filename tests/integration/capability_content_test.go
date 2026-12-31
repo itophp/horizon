@@ -30,12 +30,19 @@ func testFileContentPages(t *testing.T, ctx context.Context, pool *pgxpool.Pool,
 	if !bytes.Equal(full.Content, data) {
 		t.Fatal("default file content changed")
 	}
-	if large := agentCall(t, ctx, index, "file_content_read", in); large.ErrorCode != "result_too_large" || large.Data != nil {
-		t.Fatal("unpaged large file escaped model budget")
+	large := agentCall(t, ctx, index, "file_content_read", in)
+	if large.Status != contracts.StatusSucceeded || large.InvocationID == "" || large.ErrorCode != "" ||
+		!bytes.Equal(decodePayload[files.FileContent](t, large.Data).Content, full.Content) {
+		t.Fatal("agent lost the authorized file content or its receipt")
 	}
 	raw, err := remote.CallTool(ctx, &sdk.CallToolParams{Name: "file_content_read", Arguments: in})
-	if err != nil || !raw.IsError || decodePayload[contracts.Result](t, raw.StructuredContent).ErrorCode != "result_too_large" {
-		t.Fatalf("unpaged large file escaped MCP budget: %v", err)
+	if err != nil || raw.IsError {
+		t.Fatalf("MCP lost the authorized file: %v", err)
+	}
+	receipt := decodePayload[contracts.Result](t, raw.StructuredContent)
+	if receipt.Status != contracts.StatusSucceeded || receipt.InvocationID == "" || receipt.ErrorCode != "" ||
+		!bytes.Equal(decodePayload[files.FileContent](t, receipt.Data).Content, full.Content) {
+		t.Fatal("MCP lost the authorized file content or its receipt")
 	}
 	// Each part has independent base64 padding, including when the requested
 	// number of bytes is not a multiple of three.

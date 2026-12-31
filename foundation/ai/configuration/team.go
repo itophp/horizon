@@ -108,7 +108,7 @@ func (c AgentCatalog) prepareTeam(parent *Agent, lookup func(string, string) (re
 }
 
 // The published setting is only an upper bound. At execution time Gateway
-// still authorizes the original principal and requires confirmation.
+// still authorizes the original principal and enforces the action's approval policy.
 func sharedWrite(parent, child Agent, lookup func(string, string) (registry.Entry, bool)) bool {
 	if parent.AllTools || child.AllTools || lookup == nil {
 		return false
@@ -119,7 +119,7 @@ func sharedWrite(parent, child Agent, lookup func(string, string) (registry.Entr
 		}
 		name, version, _ := strings.Cut(ref, "@")
 		entry, ok := lookup(name, version)
-		if ok && !entry.Definition.ReadOnly && WorkbenchToolAllowed(entry.Definition) {
+		if ok && !entry.Definition.ReadOnly && registry.Publishable(entry.Definition) {
 			return true
 		}
 	}

@@ -27,7 +27,8 @@ import { taskReady, TaskTimeline, useTaskDetail } from "./task-inbox";
 type ApprovalResult = Pick<
   CapabilityResult,
   "status" | "data" | "errorCode" | "issue"
->;
+> &
+  Pick<CapabilityInvocation, "capability">;
 export type ApprovalResultReference = Pick<
   CapabilityInvocation,
   "invocationId" | "capability"
@@ -37,6 +38,7 @@ function fromInvocation(invocation: CapabilityInvocation): ApprovalResult {
   const result = invocation.result as
     { data?: unknown; issue?: unknown } | null | undefined;
   return {
+    capability: invocation.capability,
     status: invocation.status,
     data: result?.data,
     errorCode: invocation.errorCode,
@@ -129,6 +131,7 @@ export function useRecordApprovalResult() {
     const queryKey = [...scope, approval.invocationId];
     await client.cancelQueries({ queryKey, exact: true });
     client.setQueryData<ApprovalResult>(queryKey, {
+      capability: approval.capability,
       status: result.status,
       data: result.data,
       errorCode: result.errorCode,

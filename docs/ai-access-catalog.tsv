@@ -1,0 +1,715 @@
+build	ref	mode	authorization	authority	risk	approval	humanDecision	agentDecision	humanCatalog	agentCatalog	managed	workbench	assistant	layer	kind	flags	fields
+both	ai.config.agent.bind@1.0.0	write	authorized	ai.config.agent.bind	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	ai.config.agent.publish@1.0.0	write	authorized	ai.config.agent.publish	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	ai.config.read@1.0.0	read	authorized	ai.config.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	ai.config.save@1.0.0	write	authorized	ai.config.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input	in.changes[].value
+both	ai.conversation.delete@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	ai.job.cancel@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	ai.job.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	ai.job.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	ai.job.retry@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	ai.job.start@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	ai.task.cancel@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	ai.task.choose@1.0.0	write	authenticated		medium	auto	auto	-	Y	-	-	-	-	orchestration	service	session-required,interaction-protocol	-
+both	ai.task.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	ai.task.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	ai.task.request@1.0.0	write	authenticated		medium	auto	-	auto	-	Y	Y	Y	Y	atomic	service	session-required,interaction-protocol	-
+both	ai.task.selection.record@1.0.0	write			medium	auto	-	-	-	-	-	-	-	atomic	service	internal-only,session-required	-
+both	ai.team.cancel@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	ai.team.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	ai.usage.breakdown@1.0.0	read	authorized	ai.usage.breakdown	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	ai.usage.export@1.0.0	read	authorized	ai.usage.export	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	ai.usage.get@1.0.0	read	authorized	ai.usage.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	ai.usage.list@1.0.0	read	authorized	ai.usage.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	ai.usage.options@1.0.0	read	authorized	ai.usage.options	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	ai.usage.series@1.0.0	read	authorized	ai.usage.series	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	ai.usage.summary@1.0.0	read	authorized	ai.usage.summary	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	application.runtime.action.invoke@1.0.0	write	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	application.runtime.ai.analyze@1.0.0	read	authorized	application.runtime.ai.analyze	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
+both	application.runtime.ai.feedback.record@1.0.0	write	authorized	application.runtime.ai.feedback.record	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	application.runtime.ai.observations.list@1.0.0	read	authorized	application.runtime.ai.observations.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	application.runtime.ai.suggest@1.0.0	read	authorized	application.runtime.ai.suggest	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
+both	application.runtime.application.disable@1.0.0	write	authorized	application.runtime.application.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.application.enable@1.0.0	write	authorized	application.runtime.application.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.catalog.reconcile@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	service	system-only	-
+both	application.runtime.context.resolve@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	application.runtime.data.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	application.runtime.definition.baselines@1.0.0	read	authorized	application.runtime.definition.baselines	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.compile@1.0.0	read	authorized	application.runtime.definition.compile	low	auto	-	-	-	-	-	-	-	atomic	service	transient	-
+both	application.runtime.definition.contracts@1.0.0	read	authorized	application.runtime.definition.contracts	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.create@1.0.0	write	authorized	application.runtime.definition.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.definition.diff@1.0.0	read	authorized	application.runtime.definition.diff	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.discard@1.0.0	write	authorized	application.runtime.definition.discard	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.definition.get@1.0.0	read	authorized	application.runtime.definition.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.history@1.0.0	read	authorized	application.runtime.definition.history	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.inspect@1.0.0	read	authorized	application.runtime.definition.inspect	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.list@1.0.0	read	authorized	application.runtime.definition.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.preview@1.0.0	read	authorized	application.runtime.definition.preview	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.propose@1.0.0	write	authorized	application.runtime.definition.propose	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.definition.publish@1.0.0	write	authorized	application.runtime.definition.publish	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.definition.rebase.check@1.0.0	read	authorized	application.runtime.definition.rebase.check	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.rebase@1.0.0	write	authorized	application.runtime.definition.rebase	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.definition.receipt@1.0.0	read	authorized	application.runtime.definition.receipt	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.definition.rollback@1.0.0	write	authorized	application.runtime.definition.rollback	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.definition.validate@1.0.0	read	authorized	application.runtime.definition.validate	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.installation.check@1.0.0	read	authorized	application.runtime.installation.check	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.installation.disable@1.0.0	write	authorized	application.runtime.installation.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.installation.enable@1.0.0	write	authorized	application.runtime.installation.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.installation.get@1.0.0	read	authorized	application.runtime.installation.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.installation.install@1.0.0	write	authorized	application.runtime.installation.install	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.installation.list@1.0.0	read	authorized	application.runtime.installation.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.installation.rollback@1.0.0	write	authorized	application.runtime.installation.rollback	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.installation.setVersionPolicy@1.0.0	write	authorized	application.runtime.installation.setVersionPolicy	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.installation.uninstall@1.0.0	write	authorized	application.runtime.installation.uninstall	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.installation.upgrade@1.0.0	write	authorized	application.runtime.installation.upgrade	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.page.resolve@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.resolve@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.tableColumns.generate@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
+both	application.runtime.tableColumns.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	application.runtime.tableColumns.saveGlobal@1.0.0	write	authorized	application.runtime.tableColumns.saveGlobal	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.tableColumns.savePersonal@1.0.0	write	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	application.runtime.tableColumns.suggest@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
+hr	approval.attachment.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	out.contentBase64(business)
+hr	approval.attachment.upload@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.content(business)
+hr	approval.draft.evaluate@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	in.additionalCcAccountIds(business),in.approverChoices(business),in.ids(business),in.search(business),in.values(business),out.additionalCc(business),out.applicantName(business),out.candidates(business),out.computedValues(business),out.routeNodes(business),out.templateCc(business)
+hr	approval.draft.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.additionalCcAccountIds(business),out.approverChoices(business),out.values(business)
+hr	approval.draft.save@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.additionalCcAccountIds(business),in.approverChoices(business),in.values(business)
+hr	approval.draft.suggest@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	in.sourceText(business)
+hr	approval.inbox.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.actualActions(business),out.applicantCode(business),out.applicantName(business),out.summary(business)
+hr	approval.inbox.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items[].applicantCode(business),out.items[].applicantName(business),out.items[].summary(business)
+hr	approval.instance.claim@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	approval.instance.explain@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	-
+hr	approval.instance.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.departmentName(business),out.participantLabels(business),out.values(business)
+hr	approval.instance.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items[].summary(business)
+hr	approval.instance.preview@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	approval.instance.receipt@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	approval.instance.refresh@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	approval.instance.submit@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	approval.instance.summarize@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
+hr	approval.sync.apply@1.0.0	write	authorized	approval.sync.apply	medium	auto	-	-	-	-	-	-	-	atomic	sql	system-only	-
+hr	approval.sync.receive@1.0.0	write	authorized	approval.sync.receive	medium	auto	-	-	-	-	-	-	-	atomic	sql	system-only	-
+hr	approval.sync.reconcile@1.0.0	write	authorized	approval.sync.reconcile	medium	auto	-	-	-	-	-	-	-	atomic	sql	system-only	-
+hr	approval.template.activate@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	approval.template.available@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	approval.template.create@1.0.0	write	authorized	approval.template.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	approval.template.describe@1.0.0	read	authorized	approval.template.describe	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	-
+hr	approval.template.get@1.0.0	read	authorized	approval.template.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	approval.template.list@1.0.0	read	authorized	approval.template.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	approval.template.publish@1.0.0	write	authorized	approval.template.publish	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	approval.template.references@1.0.0	read	authorized	approval.template.references	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	approval.template.reserve@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	approval.template.simulate@1.0.0	read	authorized	approval.template.simulate	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	in.values(business),out.computedValues(business)
+hr	approval.template.suggest@1.0.0	read	authorized	approval.template.suggest	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	in.sourceText(business)
+hr	approval.template.update@1.0.0	write	authorized	approval.template.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.batch.get@1.0.0	read	authorized	attendance.batch.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.batch.list@1.0.0	read	authorized	attendance.batch.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	attendance.calendar.entries@1.0.0	read	authorized	attendance.calendar.entries	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.calendar.list@1.0.0	read	authorized	attendance.calendar.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.calendar.revise@1.0.0	write	authorized	attendance.calendar.revise	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.calendar.save@1.0.0	write	authorized	attendance.calendar.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.checkinRule.get@1.0.0	read	authorized	attendance.checkinRule.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.config(business)
+hr	attendance.checkinRule.list@1.0.0	read	authorized	attendance.checkinRule.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.checkinRule.members@1.0.0	read	authorized	attendance.checkinRule.members	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	in.range(business),out.items(business)
+hr	attendance.checkinRule.references@1.0.0	read	authorized	attendance.checkinRule.references	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	in.ids(business),out.items(business)
+hr	attendance.checkinRule.revisions@1.0.0	read	authorized	attendance.checkinRule.revisions	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.checkinRule.save@1.0.0	write	authorized	attendance.checkinRule.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.config(business)
+hr	attendance.coverage.confirm@1.0.0	write	authorized	attendance.coverage.confirm	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.reason(business)
+hr	attendance.day.list@1.0.0	read	authorized	attendance.day.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.day.mine@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.device.commit@1.0.0	write	authorized	attendance.device.commit	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.device.preview@1.0.0	write	authorized	attendance.device.preview	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.csv(business)
+hr	attendance.feedback.create@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.reason(business)
+hr	attendance.feedback.list@1.0.0	read	authorized	attendance.feedback.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.feedback.mine@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.feedback.reply@1.0.0	write	authorized	attendance.feedback.reply	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.reply(business)
+hr	attendance.hourly.confirm@1.0.0	write	authorized	attendance.hourly.confirm	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.reason(business)
+hr	attendance.hourly.list@1.0.0	read	authorized	attendance.hourly.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.hrm.fetch@1.0.0	read			low	auto	-	-	-	-	-	-	-	atomic	service	internal-only,transient	out.snapshot(business)
+hr	attendance.hrm.record@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	in.snapshot(business)
+hr	attendance.hrm.sync@1.0.0	write	authorized	attendance.hrm.sync	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	attendance.leave.shorten@1.0.0	write	authorized	attendance.leave.shorten	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.monthly.confirm@1.0.0	write	authorized	attendance.monthly.confirm	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.reason(business)
+hr	attendance.monthly.list@1.0.0	read	authorized	attendance.monthly.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.period.calculate@1.0.0	write	authorized	attendance.period.calculate	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.period.close@1.0.0	write	authorized	attendance.period.close	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.period.list@1.0.0	read	authorized	attendance.period.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.period.mine@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.policy.departments@1.0.0	read	authorized	attendance.policy.departments	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.policy.disable@1.0.0	write	authorized	attendance.policy.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.policy.jobs@1.0.0	read	authorized	attendance.policy.jobs	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.policy.list@1.0.0	read	authorized	attendance.policy.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.policy.people@1.0.0	read	authorized	attendance.policy.people	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.policy.save@1.0.0	write	authorized	attendance.policy.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.records.list@1.0.0	read	authorized	attendance.records.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.report.confirm@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.report.list@1.0.0	read	authorized	attendance.report.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.report.mine@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.request.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	attendance.request.preview@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	in.reason(business)
+hr	attendance.request.release@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	attendance.request.reserve@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	attendance.request.store@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	in.binding(business),in.form.reason(business)
+hr	attendance.request.submit@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	attendance.request.sync@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	attendance.rule.hourlyList@1.0.0	read	authorized	attendance.rule.hourlyList	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	attendance.rule.hourlySave@1.0.0	write	authorized	attendance.rule.hourlySave	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.rule.monthlyList@1.0.0	read	authorized	attendance.rule.monthlyList	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	attendance.rule.monthlySave@1.0.0	write	authorized	attendance.rule.monthlySave	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	attendance.self.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business),out.reminders(business)
+hr	attendance.settings.open@1.0.0	read	authorized	attendance.settings.open	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	attendance.wecom.fetch@1.0.0	read			low	auto	-	-	-	-	-	-	-	atomic	service	internal-only,transient	out.snapshot(business)
+hr	attendance.wecom.record@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	in.snapshot(business)
+hr	attendance.wecom.ruleCheck@1.0.0	read	authorized	attendance.wecom.ruleCheck	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	out.items(business)
+hr	attendance.wecom.ruleGroups@1.0.0	read	authorized	attendance.wecom.ruleGroups	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	-
+hr	attendance.wecom.ruleSync@1.0.0	write	authorized	attendance.wecom.ruleSync	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	external	-	out.items(business)
+hr	attendance.wecom.sync@1.0.0	write	authorized	attendance.wecom.sync	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	attendance.workbench.open@1.0.0	read	authorized	attendance.workbench.open	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	automation.run.get@1.0.0	read	authorized	automation.run.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	automation.run.list@1.0.0	read	authorized	automation.run.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	automation.run.now@1.0.0	write	authorized	automation.run.now	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	automation.task.create@1.0.0	write	authorized	automation.task.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	automation.task.createService@1.0.0	write	authorized	automation.task.createService	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	automation.task.delete@1.0.0	write	authorized	automation.task.delete	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	automation.task.disable@1.0.0	write	authorized	automation.task.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	automation.task.enable@1.0.0	write	authorized	automation.task.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	automation.task.get@1.0.0	read	authorized	automation.task.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	automation.task.list@1.0.0	read	authorized	automation.task.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	automation.task.update@1.0.0	write	authorized	automation.task.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	dictionary.delete@1.0.0	write	authorized	dictionary.delete	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	dictionary.detail.read@1.0.0	read	authorized	dictionary.detail.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	dictionary.draft.create@1.0.0	write	authorized	dictionary.draft.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	dictionary.draft.publish@1.0.0	write	authorized	dictionary.draft.publish	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input	in.proof
+both	dictionary.export.read@1.0.0	read	authorized	dictionary.export.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	dictionary.history.rollback@1.0.0	write	authorized	dictionary.history.rollback	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	dictionary.import.draft@1.0.0	write	authorized	dictionary.import.draft	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	dictionary.import.preview@1.0.0	read	authorized	dictionary.import.preview	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	dictionary.list.read@1.0.0	read	authorized	dictionary.list.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	dictionary.options.read@1.0.0	read	authorized	dictionary.options.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	dictionary.override.save@1.0.0	write	authorized	dictionary.override.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.agent.list@1.0.0	read	authorized	digitalEmployee.agent.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.draft.get@1.0.0	read	authorized	digitalEmployee.draft.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	digitalEmployee.draft.review@1.0.0	write	authorized	digitalEmployee.draft.review	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	digitalEmployee.post.create@1.0.0	write	authorized	digitalEmployee.post.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.post.enable@1.0.0	write	authorized	digitalEmployee.post.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.post.get@1.0.0	read	authorized	digitalEmployee.post.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	digitalEmployee.post.list@1.0.0	read	authorized	digitalEmployee.post.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.post.pause@1.0.0	write	authorized	digitalEmployee.post.pause	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.post.remove@1.0.0	write	authorized	digitalEmployee.post.remove	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.post.save@1.0.0	write	authorized	digitalEmployee.post.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.run.advance@1.0.0	write			medium	auto	-	-	-	-	-	-	-	atomic	service	system-only	-
+both	digitalEmployee.run.get@1.0.0	read	authorized	digitalEmployee.run.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	digitalEmployee.run.list@1.0.0	read	authorized	digitalEmployee.run.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.run.start@1.0.0	write	authorized	digitalEmployee.run.start	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.source.list@1.0.0	read	authorized	digitalEmployee.source.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	digitalEmployee.task.complete@1.0.0	write	authorized	digitalEmployee.task.complete	medium	auto	-	-	-	-	-	-	-	atomic	service	-	-
+both	document.artifact.download@1.0.0	read	authorized	document.artifact.download	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	document.excel.generate@1.0.0	write	authorized	document.excel.generate	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	document.excel.parse@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	example.order.batchUpdate@1.0.0	write	authorized	example.order.batchUpdate	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	example.order.create@1.0.0	write	authorized	example.order.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	example.order.export@1.0.0	read	authorized	example.order.export	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	example.order.get@1.0.0	read	authorized	example.order.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	example.order.list@1.0.0	read	authorized	example.order.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	example.order.update@1.0.0	write	authorized	example.order.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	example.record.archive@1.0.0	write	authorized	example.record.archive	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	example.record.assess@1.0.0	read	authorized	example.record.assess	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	example.record.create@1.0.0	write	authorized	example.record.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	example.record.get@1.0.0	read	authorized	example.record.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	example.record.list@1.0.0	read	authorized	example.record.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.bind@1.0.0	write	authorized	execution.plan.bind	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.binding@1.0.0	read	authorized	execution.plan.binding	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.create@1.0.0	write	authorized	execution.plan.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.history@1.0.0	read	authorized	execution.plan.history	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.inspect@1.0.0	read	authorized	execution.plan.inspect	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.list@1.0.0	read	authorized	execution.plan.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.preflight@1.0.0	read	authorized	execution.plan.preflight	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.publish@1.0.0	write	authorized	execution.plan.publish	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.records@1.0.0	read	authorized	execution.plan.records	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.references@1.0.0	read	authorized	execution.plan.references	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.rollback@1.0.0	write	authorized	execution.plan.rollback	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.trace@1.0.0	read	authorized	execution.plan.trace	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	execution.plan.validate@1.0.0	write	authorized	execution.plan.validate	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	file.content.read@1.0.0	read	authorized	file.content.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	file.delete@1.0.0	write	authorized	file.delete	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	file.drivers.read@1.0.0	read	authorized	file.drivers.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	file.list.read@1.0.0	read	authorized	file.list.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	file.upload@1.0.0	write	authorized	file.upload	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+hr	hr.agreement.apply@1.0.0	write	authorized	hr.agreement.apply	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.agreement.cancel@1.0.0	write	authorized	hr.agreement.cancel	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.agreement.download@1.0.0	read	authorized	hr.agreement.download	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.content(business),out.name(business)
+hr	hr.agreement.downloadMine@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.content(business),out.name(business)
+hr	hr.agreement.get@1.0.0	read	authorized	hr.agreement.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.agreement.list@1.0.0	read	authorized	hr.agreement.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	in.filters(business),out.items(business)
+hr	hr.agreement.mine@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.agreement.preview@1.0.0	write	authorized	hr.agreement.preview	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.agreement.record@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.agreement.release@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.agreement.request@1.0.0	write	authorized	hr.agreement.request	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.agreementNo(business),in.note(business)
+hr	hr.agreement.reserve@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.agreement.storePreview@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	in.binding(business)
+hr	hr.agreement.submit@1.0.0	write	authorized	hr.agreement.submit	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.agreement.template@1.0.0	write	authorized	hr.agreement.template	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.agreement.upload@1.0.0	write	authorized	hr.agreement.upload	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.content(business),in.name(business)
+hr	hr.capacity.adjust@1.0.0	write	authorized	hr.capacity.adjust	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.capacity.list@1.0.0	read	authorized	hr.capacity.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.history(business),out.items(business)
+hr	hr.departure.autoClaim@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.departure.autoReceipt@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.departure.claim@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.departure.receipt@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.departure.reconcile@1.0.0	write	authorized	hr.departure.reconcile	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.note(business)
+hr	hr.departure.remove@1.0.0	write	authorized	hr.departure.remove	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	in.wecomTarget(business)
+hr	hr.directory.options@1.0.0	read	authorized	hr.directory.options	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.document.download@1.0.0	read	authorized	hr.document.download	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.content(business),out.name(business)
+hr	hr.document.upload@1.0.0	write	authorized	hr.document.upload	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.content(business),in.name(business)
+hr	hr.document.verify@1.0.0	write	authorized	hr.document.verify	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.employee.complete@1.0.0	write	authorized	hr.employee.complete	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.assignment(business)
+hr	hr.employee.export@1.0.0	read	authorized	hr.employee.export	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.employee.get@1.0.0	read	authorized	hr.employee.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.address(business),out.assignment(business),out.changes(business),out.contacts(business),out.email(business),out.history(business),out.mobile(business),out.probation(business)
+hr	hr.employee.import@1.0.0	write	authorized	hr.employee.import	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.rows[].values(business)
+hr	hr.employee.list@1.0.0	read	authorized	hr.employee.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.grade.create@1.0.0	write	authorized	hr.grade.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.grade.get@1.0.0	read	authorized	hr.grade.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.grade.list@1.0.0	read	authorized	hr.grade.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.grade.options@1.0.0	read	authorized	hr.grade.options	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.grade.setActive@1.0.0	write	authorized	hr.grade.setActive	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.grade.update@1.0.0	write	authorized	hr.grade.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.indicator.create@1.0.0	write	authorized	hr.indicator.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.definition(business)
+hr	hr.indicator.get@1.0.0	read	authorized	hr.indicator.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out(business)
+hr	hr.indicator.list@1.0.0	read	authorized	hr.indicator.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.indicator.options@1.0.0	read	authorized	hr.indicator.options	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.indicator.update@1.0.0	write	authorized	hr.indicator.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.definition(business)
+hr	hr.job.create@1.0.0	write	authorized	hr.job.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.job.get@1.0.0	read	authorized	hr.job.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.job.list@1.0.0	read	authorized	hr.job.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.job.options@1.0.0	read	authorized	hr.job.options	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.job.setActive@1.0.0	write	authorized	hr.job.setActive	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.job.update@1.0.0	write	authorized	hr.job.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.lifecycle.apply@1.0.0	write	authorized	hr.lifecycle.apply	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	in.wecomTarget(business)
+hr	hr.lifecycle.cancel@1.0.0	write	authorized	hr.lifecycle.cancel	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.reason(business)
+hr	hr.lifecycle.preview@1.0.0	write	authorized	hr.lifecycle.preview	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.lifecycle.record@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.lifecycle.release@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.lifecycle.request@1.0.0	write	authorized	hr.lifecycle.request	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.assignment(business),in.reason(business)
+hr	hr.lifecycle.reserve@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.lifecycle.storePreview@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	in.binding(business)
+hr	hr.lifecycle.submit@1.0.0	write	authorized	hr.lifecycle.submit	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.lifecycle.task@1.0.0	write	authorized	hr.lifecycle.task	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.result(business)
+hr	hr.lifecycle.template@1.0.0	write	authorized	hr.lifecycle.template	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.onboarding.cancel@1.0.0	write	authorized	hr.onboarding.cancel	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.reason(business)
+hr	hr.onboarding.confirm@1.0.0	write	authorized	hr.onboarding.confirm	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.onboarding.create@1.0.0	write	authorized	hr.onboarding.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	protected-input	in.profile(business),in.resume(business),in.supplementToken
+hr	hr.onboarding.get@1.0.0	read	authorized	hr.onboarding.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.approval(business),out.employee(business),out.profile(business)
+hr	hr.onboarding.issueSupplement@1.0.0	write	authorized	hr.onboarding.issueSupplement	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	protected-input,required-protected-input,secure-form,secure-exchange	in.supplementToken
+hr	hr.onboarding.list@1.0.0	read	authorized	hr.onboarding.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.onboarding.list@1.0.1	read	authorized	hr.onboarding.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.onboarding.preview@1.0.0	write	authorized	hr.onboarding.preview	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.onboarding.record@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.onboarding.release@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.onboarding.reschedule@1.0.0	write	authorized	hr.onboarding.reschedule	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.reason(business)
+hr	hr.onboarding.reserve@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.onboarding.review@1.0.0	read	authorized	hr.onboarding.review	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	out.reminders(business),out.summary(business)
+hr	hr.onboarding.save@1.0.0	write	authorized	hr.onboarding.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.profile(business)
+hr	hr.onboarding.storePreview@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	in.binding(business)
+hr	hr.onboarding.submit@1.0.0	write	authorized	hr.onboarding.submit	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.onboarding.supplement@1.0.0	write	anonymous		low	auto	-	-	-	-	-	-	-	atomic	sql	anonymous,protected-input,required-protected-input,secure-form,secure-exchange	in.profile,in.token
+hr	hr.onboarding.supplementFields@1.0.0	read	anonymous		low	auto	-	-	-	-	-	-	-	atomic	sql	anonymous,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.token
+hr	hr.onboarding.verify@1.0.0	read			low	auto	-	-	-	-	-	-	-	atomic	external	internal-only	-
+hr	hr.payPlan.apply@1.0.0	write	authorized	hr.payPlan.apply	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.payPlan.get@1.0.0	read	authorized	hr.payPlan.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out(business),out.trial(business),out.trial.token(business)
+hr	hr.payPlan.list@1.0.0	read	authorized	hr.payPlan.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.payPlan.options@1.0.0	read	authorized	hr.payPlan.options	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out(business)
+hr	hr.payPlan.preview@1.0.0	read	authorized	hr.payPlan.preview	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	in.definition(business),out(business),out.token(business)
+hr	hr.payPlan.request@1.0.0	write	authorized	hr.payPlan.request	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.definition(business),in.token(business)
+hr	hr.payPlan.review@1.0.0	write	authorized	hr.payPlan.review	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.note(business)
+hr	hr.payType.assign@1.0.0	write	authorized	hr.payType.assign	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.choice(business)
+hr	hr.payType.decide@1.0.0	write	authorized	hr.payType.decide	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.choice(business)
+hr	hr.payType.defaults@1.0.0	read	authorized	hr.payType.defaults	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.payType.get@1.0.0	read	authorized	hr.payType.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.history(business),out.moves(business),out.person(business)
+hr	hr.payType.list@1.0.0	read	authorized	hr.payType.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.payType.setDefault@1.0.0	write	authorized	hr.payType.setDefault	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.payer.assign@1.0.0	write	authorized	hr.payer.assign	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.employeeNos(business)
+hr	hr.payer.authorize@1.0.0	write	authorized	hr.payer.authorize	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.payer.create@1.0.0	write	authorized	hr.payer.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.payer.get@1.0.0	read	authorized	hr.payer.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.assignments(business),out.grants(business)
+hr	hr.payer.list@1.0.0	read	authorized	hr.payer.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.unassigned(business)
+hr	hr.payer.options@1.0.0	read	authorized	hr.payer.options	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.performanceTemplate.activate@1.0.0	write	authorized	hr.performanceTemplate.activate	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.performanceTemplate.create@1.0.0	write	authorized	hr.performanceTemplate.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.definition(business)
+hr	hr.performanceTemplate.get@1.0.0	read	authorized	hr.performanceTemplate.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out(business)
+hr	hr.performanceTemplate.list@1.0.0	read	authorized	hr.performanceTemplate.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.performanceTemplate.update@1.0.0	write	authorized	hr.performanceTemplate.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.definition(business)
+hr	hr.probation.evaluate@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.review(business)
+hr	hr.probation.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.probation.plan@1.0.0	write	authorized	hr.probation.plan	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.goals(business)
+hr	hr.provisioning.bind@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.provisioning.claim@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.provisioning.get@1.0.0	read	authorized	hr.provisioning.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.employee(business),out.profile(business)
+hr	hr.provisioning.receipt@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.provisioning.run@1.0.0	write	authorized	hr.provisioning.run	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.reminder.claim@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.reminder.getExpiry@1.0.0	read	authorized	hr.reminder.getExpiry	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.idExpiry(business)
+hr	hr.reminder.list@1.0.0	read	authorized	hr.reminder.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business),out.recipients(business)
+hr	hr.reminder.receipt@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	hr.reminder.send@1.0.0	write	authorized	hr.reminder.send	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.reminder.setExpiry@1.0.0	write	authorized	hr.reminder.setExpiry	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.idExpiry(business)
+hr	hr.report.monthly@1.0.0	read	authorized	hr.report.monthly	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+hr	hr.resume.extract@1.0.0	read	authorized	hr.resume.extract	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	out.items(business)
+hr	hr.resume.prepare@1.0.0	read	authorized	hr.resume.prepare	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.contacts(business),out.lines(business),out.pages(business)
+hr	hr.resume.recognize@1.0.0	read	authorized	hr.resume.recognize	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	in.content(business),in.name(business),out.contacts(business),out.items(business)
+hr	hr.salary.apply@1.0.0	write	authorized	hr.salary.apply	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.salary.context@1.0.0	read	authorized	hr.salary.context	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out(business)
+hr	hr.salary.get@1.0.0	read	authorized	hr.salary.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out(business)
+hr	hr.salary.import@1.0.0	write	authorized	hr.salary.import	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.rows(business)
+hr	hr.salary.list@1.0.0	read	authorized	hr.salary.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.salary.request@1.0.0	write	authorized	hr.salary.request	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.request(business)
+hr	hr.salary.review@1.0.0	write	authorized	hr.salary.review	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.note(business)
+hr	hr.self.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.employee(business),out.history(business),out.items(business),out.profile(business)
+hr	hr.self.request@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.profile(business),in.reason(business)
+hr	hr.service.decide@1.0.0	write	authorized	hr.service.decide	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.certificate(business),in.note(business)
+hr	hr.service.get@1.0.0	read	authorized	hr.service.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.service.list@1.0.0	read	authorized	hr.service.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.settlement.adjust@1.0.0	write	authorized	hr.settlement.adjust	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.amount(business),in.note(business),in.reference(business)
+hr	hr.settlement.get@1.0.0	read	authorized	hr.settlement.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out(business),out.attendance(business),out.days(business),out.differenceReason(business),out.lines(business),out.minutes(business),out.note(business)
+hr	hr.settlement.pay@1.0.0	write	authorized	hr.settlement.pay	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.amount(business),in.reference(business)
+hr	hr.settlement.review@1.0.0	write	authorized	hr.settlement.review	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.note(business)
+hr	hr.settlement.save@1.0.0	write	authorized	hr.settlement.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.attendance(business),in.days(business),in.differenceReason(business),in.fullDays(business),in.lines(business),in.minutes(business),in.note(business)
+hr	hr.template.create@1.0.0	write	authorized	hr.template.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	hr.temporaryWorker.create@1.0.0	write	authorized	hr.temporaryWorker.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.profile(business)
+hr	hr.temporaryWorker.end@1.0.0	write	authorized	hr.temporaryWorker.end	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	hr.temporaryWorker.export@1.0.0	read	authorized	hr.temporaryWorker.export	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.content(business)
+hr	hr.temporaryWorker.get@1.0.0	read	authorized	hr.temporaryWorker.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out(business)
+hr	hr.temporaryWorker.list@1.0.0	read	authorized	hr.temporaryWorker.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.items(business)
+hr	hr.temporaryWorker.update@1.0.0	write	authorized	hr.temporaryWorker.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.profile(business)
+both	identity.account.create@1.0.0	write	authorized	identity.account.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	workbench-write,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	identity.account.delete@1.0.0	write	authorized	identity.account.delete	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+hr	identity.account.options@1.0.0	read	authorized	identity.account.options	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.account.update@1.0.0	write	authorized	identity.account.update	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input	in.password
+both	identity.accounts.admin.read@1.0.0	read	authorized	identity.accounts.admin.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.accounts.read@1.0.0	read	authorized	identity.accounts.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.agentDelegation.create@1.0.0	write	authorized	identity.agentDelegation.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	identity.agentDelegation.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.agentDelegation.revoke@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	identity.analytics.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	identity.audit.configureExport@1.0.0	write	authorized	identity.audit.configureExport	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.factor,in.password
+both	identity.audit.export@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.audit.exportPermits@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.audit.exportPolicy@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.audit.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.audit.requestExport@1.0.0	write	authenticated		high	four-eyes	four-eyes	four-eyes	Y	Y	Y	Y	Y	atomic	service	separate-principal-approval	-
+both	identity.binding.approve@1.0.0	write	authorized	identity.binding.approve	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.binding.claim@1.0.0	write	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	session-required	-
+both	identity.binding.list@1.0.0	read	authorized	identity.binding.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.binding.record@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	service	internal-only,session-required	-
+both	identity.binding.remove@1.0.0	write	authorized	identity.binding.remove	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.binding.revoke@1.0.0	write	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.binding.suspend@1.0.0	write	authorized	identity.binding.suspend	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.contact.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.contact.start@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+both	identity.contact.verify@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.code
+both	identity.department.create@1.0.0	write	authorized	identity.department.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.department.delete@1.0.0	write	authorized	identity.department.delete	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.department.update@1.0.0	write	authorized	identity.department.update	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.departmentMembership.add@1.0.0	write	authorized	identity.departmentMembership.add	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.departmentMembership.remove@1.0.0	write	authorized	identity.departmentMembership.remove	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+hr	identity.departmentMembership.setSupervisor@1.0.0	write	authorized	identity.departmentMembership.setSupervisor	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.departments.read@1.0.0	read	authorized	identity.departments.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.externalIdentity.link@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	in.password,in.proof
+both	identity.externalIdentity.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.externalIdentity.requireExternal@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.externalIdentity.unlink@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	identity.externalReview.confirm@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.externalReview.decide@1.0.0	write	authorized	identity.externalReview.decide	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.externalReview.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.governance.report@1.0.0	read	authorized	identity.governance.report	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.login.freeze@1.0.0	write	authorized	identity.login.freeze	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	identity.login.reauthenticate@1.0.0	read	authorized	identity.login.reauthenticate	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.proof
+both	identity.login.restore@1.0.0	write	authorized	identity.login.restore	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	identity.loginAssociation.link@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password,in.secondaryFactor,in.secondaryPassword
+both	identity.loginAssociation.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.loginAssociation.unlink@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password
+both	identity.loginMerge.confirm@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password
+both	identity.loginMerge.decide@1.0.0	write	authorized	identity.loginMerge.decide	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password
+both	identity.loginMerge.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.loginMerge.request@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password
+both	identity.machine.create@1.0.0	write	authorized	identity.machine.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	identity.machine.credential.list@1.0.0	read	authorized	identity.machine.credential.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.machine.credential.revoke@1.0.0	write	authorized	identity.machine.credential.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	identity.machine.credential.rotate@1.0.0	write	authorized	identity.machine.credential.rotate	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.secret
+both	identity.membership.accept@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.code,in.code
+both	identity.membership.invitation.revoke@1.0.0	write	authorized	identity.membership.invitation.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.membership.invite@1.0.0	write	authorized	identity.membership.invite	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-output,transient,secure-form,secure-exchange	out.code
+both	identity.membership.list@1.0.0	read	authorized	identity.membership.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.membership.restore@1.0.0	write	authorized	identity.membership.restore	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.membership.revoke@1.0.0	write	authorized	identity.membership.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.membership.setExpiry@1.0.0	write	authorized	identity.membership.setExpiry	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.membership.suspend@1.0.0	write	authorized	identity.membership.suspend	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.mfa.activate@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.code,out.recoveryCodes
+both	identity.mfa.activateReplacement@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.code,out.recoveryCodes
+both	identity.mfa.disable@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.proof,out.recoveryCodes
+both	identity.mfa.enroll@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.secret
+both	identity.mfa.reauthenticate@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.code,in.password,in.recoveryCode,out.proof
+both	identity.mfa.renewRecoveryCodes@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.proof,out.recoveryCodes
+both	identity.mfa.replace@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.proof,out.secret
+both	identity.mfa.status@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.organization.update@1.0.0	write	authorized	identity.organization.update	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.organizations.read@1.0.0	read	authorized	identity.organizations.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.policy.check@1.0.0	read	authorized	identity.policy.check	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.policy.draft@1.0.0	write	authorized	identity.policy.draft	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.policy.history@1.0.0	read	authorized	identity.policy.history	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.policy.preview@1.0.0	read	authorized	identity.policy.preview	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.policy.publish@1.0.0	write	authorized	identity.policy.publish	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.policy.rollback@1.0.0	write	authorized	identity.policy.rollback	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.policy.searchContexts@1.0.0	read	authorized	identity.policy.searchContexts	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.policy.simulate@1.0.0	read	authorized	identity.policy.simulate	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.principal.create@1.0.0	write	authorized	identity.principal.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.initialPassword,in.proof
+both	identity.principal.detail@1.0.0	read	authorized	identity.principal.detail	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.principal.disable@1.0.0	write	authorized	identity.principal.disable	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+both	identity.principal.list@1.0.0	read	authorized	identity.principal.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.principal.reauthenticate@1.0.0	read	authorized	identity.principal.reauthenticate	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.factor,in.password,out.proof
+both	identity.principal.restore@1.0.0	write	authorized	identity.principal.restore	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+both	identity.principal.setSecurity@1.0.0	write	authorized	identity.principal.setSecurity	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+both	identity.principal.suspend@1.0.0	write	authorized	identity.principal.suspend	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+both	identity.resource.list@1.0.0	read	authorized	identity.resource.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.resource.setStatus@1.0.0	write	authorized	identity.resource.setStatus	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.factor,in.password
+both	identity.review.configure@1.0.0	write	authorized	identity.review.configure	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.review.decide@1.0.0	write	authorized	identity.review.decide	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.review.list@1.0.0	read	authorized	identity.review.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.review.runDue@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	service	system-only,durable-system	-
+both	identity.review.start@1.0.0	write	authorized	identity.review.start	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.role.copy@1.0.0	write	authorized	identity.role.copy	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.role.create@1.0.0	write	authorized	identity.role.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.role.delete@1.0.0	write	authorized	identity.role.delete	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.role.preview@1.0.0	read	authorized	identity.role.preview	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.role.update@1.0.0	write	authorized	identity.role.update	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.roleGrant.create@1.0.0	write	authorized	identity.roleGrant.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.roleGrant.list@1.0.0	read	authorized	identity.roleGrant.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.roleGrant.previewRevoke@1.0.0	read	authorized	identity.roleGrant.previewRevoke	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.roleGrant.revoke@1.0.0	write	authorized	identity.roleGrant.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	identity.roles.read@1.0.0	read	authorized	identity.roles.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.session.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.session.reauthenticate@1.0.0	read	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.proof
+both	identity.session.revoke@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	identity.tenant.create@1.0.0	write	authorized	identity.tenant.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.initialPassword,in.proof
+both	identity.tenant.deactivate@1.0.0	write	authorized	identity.tenant.deactivate	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+both	identity.tenant.list@1.0.0	read	authorized	identity.tenant.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	identity.tenant.registration.configure@1.0.0	write	authorized	identity.tenant.registration.configure	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	identity.tenant.registration.read@1.0.0	read	authorized	identity.tenant.registration.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	identity.tenant.restore@1.0.0	write	authorized	identity.tenant.restore	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+hr	identity.wecomSync.apply@1.0.0	write	authorized	identity.wecomSync.apply	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	identity.wecomSync.commit@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+hr	identity.wecomSync.import@1.0.0	write	authorized	identity.wecomSync.import	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+hr	identity.wecomSync.preview@1.0.0	read	authorized	identity.wecomSync.preview	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+hr	identity.wecomSync.pull@1.0.0	write	authorized	identity.wecomSync.pull	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
+hr	identity.wecomSync.read@1.0.0	read	authorized	identity.wecomSync.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+hr	identity.wecomSync.save@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
+both	knowledge.create@1.0.0	write	authorized	knowledge.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	knowledge.delete@1.0.0	write	authorized	knowledge.delete	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	knowledge.list@1.0.0	read	authorized	knowledge.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	knowledge.query@1.0.0	read	authorized	knowledge.query	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	knowledge.read@1.0.0	read	authorized	knowledge.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	knowledge.reindex@1.0.0	write	authorized	knowledge.reindex	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	knowledge.search@1.0.0	read	authorized	knowledge.search	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	knowledge.update@1.0.0	write	authorized	knowledge.update	medium	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	in.id=knowledge.read
+hr	legacyHrm.attLog.list@1.0.0	read	authorized	legacyHrm.attLog.list	low	auto	-	-	-	-	-	-	-	atomic	external	internal-only,transient	in.no(business),out.items(business)
+both	mail.attachment.read@1.0.0	read	authorized	mail.attachment.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.attachment.upload@1.0.0	write	authorized	mail.attachment.upload	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mail.delivery.cancel@1.0.0	write	authorized	mail.delivery.cancel	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mail.delivery.list@1.0.0	read	authorized	mail.delivery.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.delivery.retry@1.0.0	write	authorized	mail.delivery.retry	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mail.inbox.imap.sync@1.0.0	write	authorized	mail.inbox.imap.sync	medium	auto	-	-	-	-	-	-	-	atomic	external	system-only	-
+both	mail.inbox.recommend@1.0.0	read	authorized	mail.inbox.recommend	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
+both	mail.inbox.sync@1.0.0	write	authorized	mail.inbox.sync	medium	auto	-	-	-	-	-	-	-	atomic	external	system-only	-
+both	mail.mailbox.connection.test@1.0.0	write	authorized	mail.mailbox.connection.test	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	-	-
+both	mail.mailbox.credential.replace@1.0.0	write	authorized	mail.mailbox.credential.replace	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	mail.mailbox.disable@1.0.0	write	authorized	mail.mailbox.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mail.mailbox.enable@1.0.0	write	authorized	mail.mailbox.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mail.mailbox.get@1.0.0	read	authorized	mail.mailbox.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.mailbox.list@1.0.0	read	authorized	mail.mailbox.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.mailbox.onboard@1.0.0	write	authorized	mail.mailbox.onboard	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	mail.mailbox.options@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.mailbox.update@1.0.0	write	authorized	mail.mailbox.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mail.message.analyze@1.0.0	read	authorized	mail.message.analyze	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
+both	mail.message.flag.update@1.0.0	write	authorized	mail.message.flag.update	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mail.message.get@1.0.0	read	authorized	mail.message.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.message.list@1.0.0	read	authorized	mail.message.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.message.send@1.0.0	write	authorized	mail.message.send	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mail.message.suggest-draft@1.0.0	read	authorized	mail.message.suggest-draft	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	-
+both	mail.message.translate@1.0.0	read	authorized	mail.message.translate	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
+both	mail.message.unread.count@1.0.0	read	authorized	mail.message.unread.count	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.outbound.process@1.0.0	write	authorized	mail.outbound.process	medium	auto	-	-	-	-	-	-	-	atomic	external	system-only	-
+both	mail.shared.connection.test@1.0.0	write	authorized	mail.shared.connection.test	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	-	-
+both	mail.shared.credential.replace@1.0.0	write	authorized	mail.shared.credential.replace	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	mail.shared.disable@1.0.0	write	authorized	mail.shared.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mail.shared.enable@1.0.0	write	authorized	mail.shared.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mail.shared.list@1.0.0	read	authorized	mail.shared.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.shared.member.list@1.0.0	read	authorized	mail.shared.member.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.shared.member.search@1.0.0	read	authorized	mail.shared.member.search	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	mail.shared.member.set@1.0.0	write	authorized	mail.shared.member.set	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mail.shared.onboard@1.0.0	write	authorized	mail.shared.onboard	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	mail.shared.update@1.0.0	write	authorized	mail.shared.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	mcp.audit.list@1.0.0	read	authorized	mcp.audit.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.capability.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.capability.options@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	mcp.connection.accountOptions@1.0.0	read	authorized	mcp.connection.accountOptions	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	mcp.connection.create@1.0.0	write	authorized	mcp.connection.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.connection.disable@1.0.0	write	authorized	mcp.connection.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.connection.grant@1.0.0	write	authorized	mcp.connection.grant	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.connection.invokeRead@1.0.0	read	authorized	mcp.connection.invokeRead	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	transient	-
+both	mcp.connection.list@1.0.0	read	authorized	mcp.connection.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	mcp.connection.probe@1.0.0	write	authorized	mcp.connection.probe	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	mcp.connection.publish@1.0.0	write	authorized	mcp.connection.publish	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.connection.revoke@1.0.0	write	authorized	mcp.connection.revoke	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.connection.rollback@1.0.0	write	authorized	mcp.connection.rollback	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.connection.setCredential@1.0.0	write	authorized	mcp.connection.setCredential	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.secret,in.secret
+both	mcp.connection.tools@1.0.0	read	authorized	mcp.connection.tools	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	mcp.connection.update@1.0.0	write	authorized	mcp.connection.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.context.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.invocation.get@1.0.0	read	authenticated		low	auto	-	auto	-	Y	-	-	-	atomic	service	remote-mcp-required,transient	-
+both	mcp.invocation.list@1.0.0	read	authenticated		low	auto	-	auto	-	Y	-	-	-	atomic	service	remote-mcp-required,transient	-
+both	mcp.token.admin_revoke@1.0.0	write	authorized	mcp.token.admin_revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	mcp.token.create@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.secret,out.token
+both	mcp.token.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	mcp.token.revoke@1.0.0	write	authorized	mcp.token.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	mcp.token.rotate@1.0.0	write	authorized	mcp.token.rotate	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.secret,out.token
+both	memory.entity.archive@1.0.0	write	authorized	memory.entity.archive	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	memory.entity.correct@1.0.0	write	authorized	memory.entity.correct	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	memory.entity.create@1.0.0	write	authorized	memory.entity.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	memory.entity.data.archive@1.0.0	write	authorized	memory.entity.data.archive	medium	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only	-
+both	memory.entity.data.correct@1.0.0	write	authorized	memory.entity.data.correct	medium	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only	-
+both	memory.entity.data.create@1.0.0	write	authorized	memory.entity.data.create	medium	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only	-
+both	memory.entity.data.delete@1.0.0	write	authorized	memory.entity.data.delete	medium	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only	-
+both	memory.entity.data.get@1.0.0	read	authorized	memory.entity.data.get	low	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only,transient	-
+both	memory.entity.data.list@1.0.0	read	authorized	memory.entity.data.list	low	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only,transient	-
+both	memory.entity.data.sources@1.0.0	read	authorized	memory.entity.data.sources	low	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only,transient	-
+both	memory.entity.delete@1.0.0	write	authorized	memory.entity.delete	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	memory.entity.get@1.0.0	read	authorized	memory.entity.get	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	memory.entity.list@1.0.0	read	authorized	memory.entity.list	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	memory.entity.sources@1.0.0	read	authorized	memory.entity.sources	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	memory.event.list@1.0.0	read	authorized	memory.event.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	memory.group.archive@1.0.0	write	authorized	memory.group.archive	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.group.correct@1.0.0	write	authorized	memory.group.correct	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.group.create@1.0.0	write	authorized	memory.group.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.group.delete@1.0.0	write	authorized	memory.group.delete	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.group.get@1.0.0	read	authorized	memory.group.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	memory.group.list@1.0.0	read	authorized	memory.group.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	memory.group.sources@1.0.0	read	authorized	memory.group.sources	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	memory.ingestion.failures@1.0.0	read	authorized	memory.ingestion.failures	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.ingestion.replay@1.0.0	write	authorized	memory.ingestion.replay	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.ingestion.replay_range@1.0.0	write	authorized	memory.ingestion.replay_range	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.item.archive@1.0.0	write	authorized	memory.item.archive	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.item.correct@1.0.0	write	authorized	memory.item.correct	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.item.create@1.0.0	write	authorized	memory.item.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.item.delete@1.0.0	write	authorized	memory.item.delete	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.item.get@1.0.0	read	authorized	memory.item.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	memory.item.list@1.0.0	read	authorized	memory.item.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	memory.item.sources@1.0.0	read	authorized	memory.item.sources	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	memory.policy.list@1.0.0	read	authorized	memory.policy.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.policy.set@1.0.0	write	authorized	memory.policy.set	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	memory.project.archive@1.0.0	write	authorized	memory.project.archive	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	memory.project.correct@1.0.0	write	authorized	memory.project.correct	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	memory.project.create@1.0.0	write	authorized	memory.project.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	memory.project.data.archive@1.0.0	write	authorized	memory.project.data.archive	medium	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only	-
+both	memory.project.data.correct@1.0.0	write	authorized	memory.project.data.correct	medium	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only	-
+both	memory.project.data.create@1.0.0	write	authorized	memory.project.data.create	medium	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only	-
+both	memory.project.data.delete@1.0.0	write	authorized	memory.project.data.delete	medium	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only	-
+both	memory.project.data.events@1.0.0	read	authorized	memory.project.data.events	low	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only,transient	-
+both	memory.project.data.get@1.0.0	read	authorized	memory.project.data.get	low	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only,transient	-
+both	memory.project.data.list@1.0.0	read	authorized	memory.project.data.list	low	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only,transient	-
+both	memory.project.data.sources@1.0.0	read	authorized	memory.project.data.sources	low	auto	auto	auto	-	-	-	-	-	atomic	service	internal-only,transient	-
+both	memory.project.delete@1.0.0	write	authorized	memory.project.delete	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	memory.project.events@1.0.0	read	authorized	memory.project.events	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	memory.project.get@1.0.0	read	authorized	memory.project.get	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	memory.project.list@1.0.0	read	authorized	memory.project.list	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	memory.project.sources@1.0.0	read	authorized	memory.project.sources	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	navigation.home.propose@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	session-required,transient	-
+both	navigation.home.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
+both	navigation.home.save@1.0.0	write	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	navigation.home.widget@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	session-required,transient	-
+both	navigation.menu.order@1.0.0	write	authorized	navigation.menu.order	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	navigation.menu.order@2.0.0	write	authorized	navigation.menu.order	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	navigation.menu.read@1.0.0	read	authorized	navigation.menu.read	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
+both	navigation.menu.read@2.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	navigation.menu.read@3.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	navigation.menu.visit@1.0.0	write	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	notification.attachment.read@1.0.0	read	authorized	notification.attachment.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.audience.read@1.0.0	read	authorized	notification.audience.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.delivery.read@1.0.0	read	authorized	notification.delivery.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.delivery.retry@1.0.0	write	authorized	notification.delivery.retry	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.inbox.mark_read@1.0.0	write	authorized	notification.inbox.mark_read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.inbox.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.inbox.unread.count@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.mailbox.attachment.read@1.0.0	read	authorized	notification.mailbox.attachment.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	notification.mailbox.attachment.upload@1.0.0	write	authorized	notification.mailbox.attachment.upload	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.mailbox.bind@1.0.0	write	authorized	notification.mailbox.bind	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	notification.mailbox.connection.test@1.0.0	write	authorized	notification.mailbox.connection.test	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	-	-
+both	notification.mailbox.credential.replace@1.0.0	write	authorized	notification.mailbox.credential.replace	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	notification.mailbox.delivery.list@1.0.0	read	authorized	notification.mailbox.delivery.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	notification.mailbox.disable@1.0.0	write	authorized	notification.mailbox.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	notification.mailbox.enable@1.0.0	write	authorized	notification.mailbox.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	notification.mailbox.list@1.0.0	read	authorized	notification.mailbox.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	notification.mailbox.message.flag.update@1.0.0	write	authorized	notification.mailbox.message.flag.update	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	notification.mailbox.message.get@1.0.0	read	authorized	notification.mailbox.message.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	notification.mailbox.message.list@1.0.0	read	authorized	notification.mailbox.message.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	notification.mailbox.onboard@1.0.0	write	authorized	notification.mailbox.onboard	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	notification.mailbox.options@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
+both	notification.mailbox.send@1.0.0	write	authorized	notification.mailbox.send	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.mailbox.update@1.0.0	write	authorized	notification.mailbox.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
+both	notification.message.read@1.0.0	read	authorized	notification.message.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.preview.read@1.0.0	read	authorized	notification.preview.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.send@1.0.0	write	authorized	notification.send	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	workbench-write	-
+both	notification.sent.read@1.0.0	read	authorized	notification.sent.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	notification.smtp.test@1.0.0	write	authorized	notification.smtp.test	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	orchestration.workflow.cancel@1.0.0	write	authorized	orchestration.workflow.cancel	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	orchestration.workflow.diagram@1.0.0	read	authorized	orchestration.workflow.diagram	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	orchestration.workflow.get@1.0.0	read	authorized	orchestration.workflow.get	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	orchestration.workflow.list@1.0.0	read	authorized	orchestration.workflow.list	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	orchestration.workflow.run@1.0.0	write	authorized	orchestration.workflow.run	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	project.create.persist@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	service	internal-only	-
+both	project.create.validateCode@1.0.0	read			low	auto	-	-	-	-	-	-	-	atomic	service	internal-only	-
+both	project.create@1.0.0	write	authorized	project.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.create@2.0.0	write	authorized	project.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	project.get@1.0.0	read	authorized	project.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	project.import.commit@1.0.0	write	authorized	project.import.commit	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.import.extract@1.0.0	read	authorized	project.import.extract	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
+both	project.list@1.0.0	read	authorized	project.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	project.member.add@1.0.0	write	authorized	project.member.add	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.member.list@1.0.0	read	authorized	project.member.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	project.member.remove@1.0.0	write	authorized	project.member.remove	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.member.search@1.0.0	read	authorized	project.member.search	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	project.owner.transfer@1.0.0	write	authorized	project.owner.transfer	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.plan.create@1.0.0	write	authorized	project.plan.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.plan.get@1.0.0	read	authorized	project.plan.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	project.plan.list@1.0.0	read	authorized	project.plan.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	project.plan.status.change@1.0.0	write	authorized	project.plan.status.change	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.plan.update@1.0.0	write	authorized	project.plan.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+hr	project.requirement.baselineConfirm@1.0.0	write	authorized	project.requirement.baselineConfirm	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+hr	project.requirement.batchApply@1.0.0	write	authorized	project.requirement.batchApply	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+hr	project.requirement.libraryGet@1.0.0	read	authorized	project.requirement.libraryGet	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+hr	project.requirement.librarySave@1.0.0	write	authorized	project.requirement.librarySave	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+hr	project.requirement.planSearch@1.0.0	read	authorized	project.requirement.planSearch	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+hr	project.requirement.workspaceGet@1.0.0	read	authorized	project.requirement.workspaceGet	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	project.status.change@1.0.0	write	authorized	project.status.change	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.task.assign.batch@1.0.0	write	authorized	project.task.assign.batch	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
+both	project.task.assign@1.0.0	write	authorized	project.task.assign	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.task.brief.record@1.0.0	write	authorized	project.task.brief.record	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.task.create@1.0.0	write	authorized	project.task.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.task.get@1.0.0	read	authorized	project.task.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	project.task.list@1.0.0	read	authorized	project.task.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+both	project.task.status.change@1.0.0	write	authorized	project.task.status.change	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.task.update@1.0.0	write	authorized	project.task.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	project.update@1.0.0	write	authorized	project.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	settings.draft.create@1.0.0	write	authorized	settings.draft.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	settings.draft.publish@1.0.0	write	authorized	settings.draft.publish	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	settings.effective.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	settings.export.read@1.0.0	read	authorized	settings.export.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	settings.history.rollback@1.0.0	write	authorized	settings.history.rollback	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	settings.logo.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	settings.password.verify@1.0.0	read	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.proof
+both	settings.preferences.update@1.0.0	write	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	settings.schedule.cancel@1.0.0	write	authorized	settings.schedule.cancel	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	settings.schedule.create@1.0.0	write	authorized	settings.schedule.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	settings.schedule.list@1.0.0	read	authorized	settings.schedule.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+both	settings.workspace.read@1.0.0	read	authorized	settings.workspace.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
+hr	wecom.configuration.check@1.0.0	read	authorized	wecom.configuration.check	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
+hr	wecom.directory.check@1.0.0	read	authorized	wecom.directory.check	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-

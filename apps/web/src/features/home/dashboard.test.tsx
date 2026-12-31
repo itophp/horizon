@@ -28,22 +28,9 @@ vi.mock("@/features/identity/console-menus", () => ({
     shortcuts: [],
   }),
 }));
-vi.mock("./home-assistant", () => ({
-  HomeAssistant: ({
-    disabled,
-    onPropose,
-  }: {
-    disabled: boolean;
-    onPropose: (items: HomeSlot[]) => void;
-  }) => (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={() => onPropose([{ ...projects, size: "full" }])}
-    >
-      Suggest
-    </button>
-  ),
+vi.mock("@/features/ai/page", () => ({ AiPage: () => null }));
+vi.mock("@/features/assistant/provider", () => ({
+  useAssistant: () => ({ ready: true, configured: true }),
 }));
 
 const mail = { key: "mail/unread", version: "1.0", size: "half" };
@@ -90,6 +77,11 @@ beforeEach(async () => {
   };
   vi.mocked(runtimeRead).mockImplementation(async (name, input) => {
     if (name === "navigation.home.read") return layout;
+    if (name === "navigation.home.propose")
+      return {
+        items: [{ ...projects, size: "full" }],
+        clarification: "",
+      };
     if (name === "navigation.home.widget") {
       if (input.key === mail.key) return { count: 0 };
       if (input.key === projects.key)
@@ -120,11 +112,11 @@ function mount() {
       {
         element: <WorkspaceHost />,
         children: [
-          {
-            path: "/home",
+          ...["/home", "/ai"].map((path) => ({
+            path,
             element: <HomePage />,
-            handle: { keepMounted: true },
-          },
+            handle: { keepMounted: true, workspaceKey: "workbench" },
+          })),
           { path: "/mail", element: <div>Mail page</div> },
         ],
       },
@@ -147,6 +139,13 @@ function widgetCalls() {
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
+
+async function suggest(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(button("Adjust homepage"));
+  await user.type(screen.getByRole("textbox"), "Only show projects{Enter}");
+  await screen.findByRole("button", { name: "Apply changes" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+}
 
 it("checks an idle layout every minute and rechecks an open edit after 15 seconds", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -183,9 +182,18 @@ it("keeps home accessible without any widget or AI authorization", async () => {
   layout = { revision: "r1", widgets: [], items: [], defaults: [] };
   mount();
   expect(await screen.findByText("当前账号暂无可用组件。")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Suggest" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "调整主页" })).toBeNull();
   expect(screen.queryByRole("button", { name: "自定义主页" })).toBeNull();
   expect(widgetCalls()).toEqual([]);
+});
+
+it("keeps manual customization available without the AI grant", async () => {
+  session.permissions = [];
+  mount();
+  expect(
+    await screen.findByRole("button", { name: "Customize home" }),
+  ).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Adjust homepage" })).toBeNull();
 });
 
 it("keeps an explicit empty save after reloading and retries a failed layout read", async () => {
@@ -217,7 +225,7 @@ it("keeps an explicitly empty layout, previews additions and defaults, and cance
   await screen.findByText(/All widgets are hidden/);
   expect(widgetCalls()).toEqual([]);
   await user.click(button("Customize home"));
-  expect(button("Suggest")).toBeDisabled();
+  expect(button("Adjust homepage")).toBeDisabled();
   await user.click(button("Add Unread"));
   expect(await screen.findByText("0")).toBeVisible();
   expect(widgetCalls()).toEqual([mail.key]);
@@ -288,6 +296,42 @@ it("keeps an unsaved edit across navigation and pauses home reads until the tab 
   expect(runtimeSave).not.toHaveBeenCalled();
 });
 
+it("finishes a pending layout save while the full workbench is open", async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const save = vi.mocked(runtimeSave).getMockImplementation()!;
+  vi.mocked(runtimeSave).mockImplementationOnce(async (...args) => {
+    await pending;
+    return save(...args);
+  });
+  const user = userEvent.setup();
+  const { router, client } = mount();
+  await user.click(
+    await screen.findByRole("button", { name: "Customize home" }),
+  );
+  await user.click(button("Hide My projects"));
+  await user.click(button("Save layout"));
+  await act(async () => {
+    await router.navigate("/ai");
+  });
+  expect(screen.queryByRole("heading", { name: "My widgets" })).toBeNull();
+  const reads = vi.mocked(runtimeRead).mock.calls.length;
+  await act(async () => {
+    finish();
+  });
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  expect(runtimeRead).toHaveBeenCalledTimes(reads);
+  await act(async () => {
+    await router.navigate("/home");
+  });
+  expect(await screen.findByText("Home layout saved")).toBeVisible();
+  expect(screen.queryByText("Layout preview")).toBeNull();
+  expect(screen.queryByText("Horizon")).toBeNull();
+  expect(runtimeSave).toHaveBeenCalledOnce();
+});
+
 it("keeps invalid calendar data inside the affected card and shows an empty list on retry", async () => {
   const user = userEvent.setup();
   vi.mocked(runtimeRead)
@@ -349,7 +393,8 @@ it("shows exact AI changes, lets the user cancel, and only applies a confirmed p
   const user = userEvent.setup();
   mount();
   await screen.findByText("Horizon");
-  await user.click(button("Suggest"));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await suggest(user);
   expect(screen.getByRole("heading", { name: "My widgets" })).toHaveFocus();
   expect(screen.getByText("Position 1 · Half width → Hidden")).toBeVisible();
   expect(
@@ -358,7 +403,7 @@ it("shows exact AI changes, lets the user cancel, and only applies a confirmed p
   expect(screen.queryByRole("article", { name: "Unread" })).toBeNull();
   await user.click(button("Cancel"));
   expect(screen.getByRole("article", { name: "Unread" })).toBeVisible();
-  await user.click(button("Suggest"));
+  await suggest(user);
   expect(runtimeSave).not.toHaveBeenCalled();
   await user.click(button("Apply changes"));
   await screen.findByText("Home layout saved");
@@ -376,7 +421,7 @@ it("reports when a suggestion already matches the layout", async () => {
   layout.items = [{ ...projects, size: "full" }];
   mount();
   await screen.findByText("Horizon");
-  await userEvent.click(button("Suggest"));
+  await suggest(userEvent.setup());
   expect(screen.getByText(/already matches/)).toBeVisible();
   expect(button("Apply changes")).toBeDisabled();
   expect(runtimeSave).not.toHaveBeenCalled();
@@ -395,7 +440,7 @@ it("discards stale proposals when an update conflicts and a widget has been revo
   });
   mount();
   await screen.findByText("Horizon");
-  await user.click(button("Suggest"));
+  await suggest(user);
   await user.click(button("Apply changes"));
   expect(await screen.findByText(/Your home layout has changed/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();

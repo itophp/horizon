@@ -23,9 +23,11 @@ type AuthorizationInput struct {
 	Resource            string
 	ResourceID          int64
 	Environment         contracts.Origin
+	RemoteCredential    bool
 	RowFilterAttributes []string
 	PolicyOutputFields  []contracts.FieldAccess
 	OrganizationScoped  bool
+	sharedMemberOrigin  bool
 }
 
 type AuthorizationDecision struct {
@@ -172,7 +174,7 @@ func decideWithAttributes(input AuthorizationInput, version int64, rules []autho
 			decision.Reason = "attribute_unavailable"
 			return decision
 		}
-		if value != rule.Equals {
+		if !input.attributeMatches(rule, value) {
 			decision.Reason = "attribute_mismatch"
 			return decision
 		}
@@ -182,7 +184,23 @@ func decideWithAttributes(input AuthorizationInput, version int64, rules []autho
 	return decision
 }
 
+func (input AuthorizationInput) attributeMatches(rule authorizationRule, value string) bool {
+	if value == rule.Equals {
+		return true
+	}
+	if rule.Attribute != "environment.origin" || !input.sharedMemberOrigin {
+		return false
+	}
+	return (value == string(contracts.OriginAgent) && rule.Equals == string(contracts.OriginHumanUI)) ||
+		(value == string(contracts.OriginHumanUI) && rule.Equals == string(contracts.OriginAgent))
+}
+
 func (input *AuthorizationInput) ApplyCapabilityFields(definition contracts.Definition) {
+	// Bind this before machine authorization substitutes the issuer or
+	// delegator. Retain the actual environment for every other check and audit.
+	input.sharedMemberOrigin = !input.RemoteCredential && input.Principal.IsAuthenticatedMember() &&
+		!input.Principal.IsDedicatedWorker() && definition.BusinessOrigin(contracts.OriginAgent) == contracts.OriginHumanUI &&
+		definition.AllowsOrigin(contracts.OriginHumanUI) && definition.AllowsOrigin(contracts.OriginAgent)
 	input.RowFilterAttributes = definition.RowFilterAttributes
 	input.OrganizationScoped = slices.Contains(definition.Tags, contracts.OrganizationScopedTag)
 	// Transient reads are evaluated on every request and their raw data never
@@ -190,6 +208,30 @@ func (input *AuthorizationInput) ApplyCapabilityFields(definition contracts.Defi
 	if definition.ReadOnly && definition.TransientResult {
 		input.PolicyOutputFields = definition.OutputAccess
 	}
+}
+
+// CatalogOriginFilter reads the active policy once per directory. A catalog
+// has no resource ID, so record-dependent rules still run at invocation.
+func (s *Service) CatalogOriginFilter(ctx context.Context, principal *Principal, origin contracts.Origin, remote bool) (func(contracts.Definition) bool, error) {
+	_, rules, err := readAuthorizationPolicy(ctx, s.repo.q, principal.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	origins := make(map[[2]string]authorizationRule)
+	for _, rule := range rules {
+		if rule.Effect == "require_attribute" && rule.Attribute == "environment.origin" {
+			origins[[2]string{rule.Action, rule.Resource}] = rule
+		}
+	}
+	return func(d contracts.Definition) bool {
+		rule, found := origins[[2]string{d.Name, d.Entity}]
+		if !found {
+			return true
+		}
+		input := AuthorizationInput{Principal: principal, Environment: origin, RemoteCredential: remote}
+		input.ApplyCapabilityFields(d)
+		return input.attributeMatches(rule, string(origin))
+	}, nil
 }
 
 func (s *Service) AuthorizeAction(ctx context.Context, queries *dbgen.Queries, input AuthorizationInput) (AuthorizationDecision, error) {

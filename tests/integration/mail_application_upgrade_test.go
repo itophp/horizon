@@ -91,8 +91,9 @@ func TestMailApplicationUpgradePreservesBoundSender(t *testing.T) {
 	if err = plugin.Start(ctx); err == nil {
 		t.Fatal("upgraded a bound mailbox without a deployment owner")
 	}
+	// Check only the schema migrated by Plugin.Start. The test search path also includes public.
 	var intact bool
-	if err = pool.QueryRow(ctx, `SELECT announcement_sender AND to_regclass('mail_application_bindings') IS NULL
+	if err = pool.QueryRow(ctx, `SELECT announcement_sender AND to_regclass(format('%I.mail_application_bindings', current_schema())) IS NULL
 		FROM mail_mailboxes WHERE id=$1`, bound).Scan(&intact); err != nil || !intact || snapshot() != before {
 		t.Fatalf("failed upgrade changed the legacy binding: %v", err)
 	}

@@ -7,14 +7,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 )
 
 const maxDocumentID = 1<<53 - 1
-const agentDocumentPage = 1500
+const documentPageSize = 1500
 
 func documentSchema(includeContent bool) *contracts.Schema {
 	fields := map[string]*contracts.Schema{
@@ -44,7 +43,7 @@ func documentReadDefinition(name, title, description string, input, output *cont
 
 func queryDefinition() contracts.Definition {
 	d := documentReadDefinition("knowledge.query", "Query knowledge documents",
-		"Find workspace documents by a literal keyword in their title or stored text. Returns document identifiers and metadata. Agent calls return at most eight results per page. Use nextBeforeId to continue.",
+		"Find workspace documents by a literal keyword in their title or stored text. Returns document identifiers and metadata. Use nextBeforeId to continue.",
 		contracts.Object(map[string]*contracts.Schema{
 			"keyword": contracts.Str(0, 200), "beforeId": contracts.Int(1, maxDocumentID), "limit": contracts.Int(1, 100),
 			"filters": contracts.ListFilters(map[string]contracts.ListFilterRule{
@@ -61,7 +60,7 @@ func queryDefinition() contracts.Definition {
 
 func readDefinition() contracts.Definition {
 	d := documentReadDefinition("knowledge.read", "Read a knowledge document",
-		"Read a workspace document and its current version. Agent calls return the text in pages: use nextOffset as offset for the next page. Use version as expectedVersion when submitting an edit.",
+		"Read a workspace document and its current version. For paged reading pass offset 0, then use nextOffset to continue. Use version as expectedVersion when submitting an edit.",
 		contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, maxDocumentID), "offset": contracts.Int(0, 100000)}, "id"),
 		documentSchema(true))
 	d.Discovery = contracts.Discovery{Keywords: []string{"文档原文", "文档正文", "全文", "文档版本", "规范原文", "文档段落"}}
@@ -95,9 +94,6 @@ func (s *Service) query(ctx context.Context, input contracts.Input) (contracts.O
 	}{Limit: 25}
 	if err := contracts.Bind(input, &request); err != nil {
 		return contracts.Output{}, err
-	}
-	if call, _ := gateway.CurrentInvocation(ctx); call.Origin == contracts.OriginAgent {
-		request.Limit = min(request.Limit, 8)
 	}
 	filters, err := contracts.ListFiltersJSON(input)
 	if err != nil {
@@ -151,13 +147,10 @@ func (s *Service) read(ctx context.Context, input contracts.Input) (contracts.Ou
 		Content:  row.Content,
 		Version:  row.Version,
 	}
-	if call, _ := gateway.CurrentInvocation(ctx); call.Origin == contracts.OriginAgent || request.Offset != nil {
+	if request.Offset != nil {
 		runes := []rune(row.Content)
-		offset := 0
-		if request.Offset != nil {
-			offset = min(*request.Offset, len(runes))
-		}
-		end := min(offset+agentDocumentPage, len(runes))
+		offset := min(*request.Offset, len(runes))
+		end := min(offset+documentPageSize, len(runes))
 		result.Content = string(runes[offset:end])
 		if end < len(runes) {
 			result.NextOffset = end

@@ -5,6 +5,7 @@ package registry
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -16,7 +17,7 @@ import (
 
 // Version changes whenever a registered definition changes shape. Runs store it
 // so a trace can be read against the catalog that produced it.
-const Version = "2026-12-28.1"
+const Version = "2026-12-30.2"
 
 // Entry binds one definition to its implementation.
 type Entry struct {
@@ -60,6 +61,14 @@ func New(entries []Entry) *Registry {
 			r.err = contracts.Invalid("anonymousTransaction", "", "")
 			return r
 		}
+		if binding := definition.CredentialProof; binding != nil {
+			frozen := *binding
+			frozen.Fields = maps.Clone(binding.Fields)
+			entry.Definition.CredentialProof = &frozen
+		}
+		entry.Definition.SuccessEvents = slices.Clone(definition.SuccessEvents)
+		entry.Definition.ObjectEvents = slices.Clone(definition.ObjectEvents)
+		entry.Definition.ReadEvents = slices.Clone(definition.ReadEvents)
 		entry.Definition.AllowedOrigins = slices.Clone(definition.AllowedOrigins)
 		entry.Definition.SecureInputFields = slices.Clone(definition.SecureInputFields)
 		entry.Definition.RowFilterAttributes = slices.Clone(definition.RowFilterAttributes)
@@ -83,6 +92,21 @@ func New(entries []Entry) *Registry {
 		})
 	}
 	for _, entry := range r.byKey {
+		d := entry.Definition
+		if b := d.CredentialProof; b != nil {
+			verifier, ok := r.byKey[b.Capability+"@"+b.Version]
+			v := verifier.Definition
+			if !ok || !v.ReadOnly || !v.TransientResult || v.CredentialProof != nil || v.Output == nil || v.Output.Properties["proof"] == nil || !v.Output.HasConfidentialFields() || !slices.Contains(d.Input.Required, "proof") {
+				r.err = fmt.Errorf("%s: invalid credential verifier %s", d.Key(), b.Capability)
+				return r
+			}
+			for k, from := range b.Fields {
+				if v.Input.ModelInput().Properties[k] == nil || d.Input.ModelInput().Properties[from] == nil {
+					r.err = fmt.Errorf("%s: unknown credential proof binding %s", d.Key(), k)
+					return r
+				}
+			}
+		}
 		internal, parents := false, []string{}
 		for _, tag := range entry.Definition.Tags {
 			if tag == "internal-only" {
@@ -149,18 +173,26 @@ func (r *Registry) All() []contracts.Definition {
 
 // Discover lists actions that a signed-in human can invoke directly.
 func (r *Registry) Discover(caller contracts.Caller) []contracts.Definition {
-	return r.discover(caller, contracts.OriginHumanUI)
+	return r.DiscoverFor(caller, contracts.OriginHumanUI)
 }
 
 // Discoverable applies the same direct entry restrictions to pinned and live
 // catalogs. Parent-only steps and workers stay resolvable by their executors.
 func Discoverable(d contracts.Definition, origin contracts.Origin) bool {
-	return d.AllowsOrigin(origin) && (origin != contracts.OriginAgent || (!d.AllowsAnonymous() && !slices.Contains(d.Tags, contracts.TagPrivateContext))) &&
+	return d.AllowsOrigin(origin) && !d.AllowsAnonymous() &&
 		!slices.Contains(d.Tags, "internal-only") && !slices.Contains(d.Tags, "system-only") &&
 		!slices.Contains(d.Tags, "durable-system")
 }
 
-func (r *Registry) discover(caller contracts.Caller, origin contracts.Origin) []contracts.Definition {
+// Publishable evaluates the shared contract. Only transport-bound entries
+// that require a different client are unavailable in a published profile.
+func Publishable(d contracts.Definition) bool {
+	return Discoverable(d, contracts.OriginAgent) && !slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) && d.Approval != contracts.ApprovalForbidden
+}
+
+// DiscoverFor selects one version per action. Only protocol operations can
+// vary by participant. Business actions share a single entry policy.
+func (r *Registry) DiscoverFor(caller contracts.Caller, origin contracts.Origin) []contracts.Definition {
 	if r == nil || r.err != nil {
 		return nil
 	}
@@ -185,7 +217,7 @@ func (r *Registry) discover(caller contracts.Caller, origin contracts.Origin) []
 // DiscoverAutomated is the shared tool catalog for automated callers. Source
 // restrictions remain enforced by the Gateway even if a caller knows a name.
 func (r *Registry) DiscoverAutomated(caller contracts.Caller) []contracts.Definition {
-	return r.discover(caller, contracts.OriginAgent)
+	return r.DiscoverFor(caller, contracts.OriginAgent)
 }
 
 // RegisterEntities attaches the declared business entity model. Declarations own

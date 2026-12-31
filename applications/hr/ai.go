@@ -29,15 +29,14 @@ func (p Plugin) aiEntries() []registry.Entry {
 	lines := changeInput(fields{"fileId": number(), "lines": many(number())}, "fileId", "lines")
 	output := func(f fields) *c.Schema {
 		for k, v := range f {
-			f[k] = c.ConfidentialField(v)
+			f[k] = c.BusinessField(v)
 		}
 		return c.Object(f)
 	}
 	prepare := entry(prepareName, "Review PDF pages or extracted DOCX text and contacts", "original", file, output(fields{"lines": many(c.Text()), "pages": many(c.Text()), "contacts": c.FreeObject()}), c.Handler{Execute: p.prepareResume})
 	extract := entry(extractName, "Suggest resume fields with source evidence", "original", lines, output(fields{"items": many(c.FreeObject())}), c.Handler{Execute: p.extractResume})
-	upload := c.Object(fields{"name": c.ConfidentialField(c.Str(1, 255)), "content": c.ConfidentialField(c.Text())}, "name", "content")
+	upload := c.Object(fields{"name": c.BusinessField(c.Str(1, 255)), "content": c.BusinessField(c.Text())}, "name", "content")
 	recognize := entry(recognizeName, "Extract onboarding form suggestions before saving a resume", "original", upload, output(fields{"items": many(c.FreeObject()), "contacts": c.FreeObject()}), c.Handler{Execute: p.recognizeResume})
-	recognize.Definition.AllowedOrigins = []c.Origin{c.OriginHumanUI}
 	review := entry(reviewName, "Summarize the proposed assignment and review outstanding items", "dossier", changeInput(fields{"locale": lang}, "locale"), output(fields{"summary": c.Text(), "reminders": many(c.Text())}), c.Handler{Execute: p.review})
 	for _, e := range []*registry.Entry{&extract, &recognize, &review} {
 		e.Definition.Kind = c.KindExternal
@@ -50,19 +49,24 @@ func (p Plugin) generateModel(ctx context.Context, actor *identity.Principal, sc
 		return p.generate(ctx, actor, scene, prompt, evidence, format, images)
 	}
 	meta, ok := gateway.CurrentInvocation(ctx)
-	if !ok || meta.Runtime == nil || meta.Runtime.ApplicationID != "hr" || meta.Runtime.DefinitionDigest == "" {
+	if !ok || (meta.Runtime == nil && meta.Origin != c.OriginHumanUI && meta.Origin != c.OriginAgent) {
 		return "", c.Problem("forbidden")
 	}
-	component := editorKind
-	if meta.Capability == recognizeName {
-		// Gateway verifies that this exact action is bound on the published list page.
-		component = launchKind
-	} else if meta.Runtime.PageID != dossierPage {
-		return "", c.Problem("forbidden")
+	if ref := meta.Runtime; ref != nil {
+		if ref.ApplicationID != "hr" || ref.DefinitionDigest == "" {
+			return "", c.Problem("forbidden")
+		}
+		component := editorKind
+		if meta.Capability == recognizeName {
+			// Gateway verifies the exact action binding on the published page.
+			component = launchKind
+		} else if ref.PageID != dossierPage {
+			return "", c.Problem("forbidden")
+		}
+		gateway.ObserveAIComponent(ctx, gateway.AIComponent{ApplicationID: "hr", PageID: ref.PageID, ComponentID: component, Kind: "form", SceneID: scene, ConfigurationVersion: ref.DefinitionDigest})
 	}
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	gateway.ObserveAIComponent(ctx, gateway.AIComponent{ApplicationID: "hr", PageID: meta.Runtime.PageID, ComponentID: component, Kind: "form", SceneID: scene, ConfigurationVersion: meta.Runtime.DefinitionDigest})
 	cfg, err := p.Core.ResolveAIModel(ctx, actor, governance.ModelWorkspace)
 	if err != nil {
 		return "", c.Problem("unavailable")
@@ -175,7 +179,7 @@ func (p Plugin) recognizeResume(ctx context.Context, in c.Input) (c.Output, erro
 	if err != nil {
 		return c.Output{}, err
 	}
-	if !actor.CanPermanent("assistant:use") {
+	if !actor.Can("assistant:use") {
 		return c.Output{}, c.Problem("forbidden")
 	}
 	for _, action := range []string{recognizeName, createName, uploadName} {

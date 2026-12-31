@@ -27,7 +27,6 @@ import (
 	businessmcp "horizon/foundation/integrations/mcp"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
-	"horizon/foundation/kernel/policy"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/runtime/transport"
 	"horizon/foundation/system/governance"
@@ -134,86 +133,30 @@ func (evidence channelEvidence) channelCatalog(t *testing.T, ctx context.Context
 	if err != nil {
 		t.Fatal(err)
 	}
-	versions := map[string]string{}
-	refs := make([]string, 0, len(human))
+	compareBusinessDirectories(t, human, agent)
+	refs := make([]string, 0, len(human)+1)
+	for _, d := range human {
+		if page[d.Name] != d.Version || !d.AllowsOrigin(contracts.OriginHumanUI) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") || slices.Contains(d.Tags, "durable-system") || slices.Contains(d.Tags, identity.PlatformOperatorTag) {
+			t.Errorf("not a tenant action: %s", d.Key())
+		}
+		refs = append(refs, d.Key())
+	}
 	for _, d := range agent {
-		versions[d.Name] = d.Version
-		if !d.AllowsOrigin(contracts.OriginHumanUI) {
-			if d.Name != "ai.task.request" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginAgent}) || !slices.Contains(d.Tags, contracts.TagSessionRequired) || page[d.Name] != "" {
-				t.Fatalf("unexpected agent-only entry %s", d.Key())
-			}
+		if d.IsInteractionProtocol() {
 			refs = append(refs, d.Key())
 		}
 	}
-	caller := contracts.Caller{Grants: p.Effective(), RestrictAdmin: true}
-	for _, d := range human {
-		if page[d.Name] != d.Version || !d.AllowsOrigin(contracts.OriginHumanUI) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") || slices.Contains(d.Tags, "durable-system") || slices.Contains(d.Tags, identity.PlatformOperatorTag) {
-			t.Errorf("not a tenant-admin action: %s", d.Key())
-		}
-		refs = append(refs, d.Key())
-		if d.Name == "navigation.menu.order" {
-			if d.Version != "2.0.0" || !p.Can(d.Name) || versions[d.Name] != "1.0.0" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) {
-				t.Errorf("unexpected tenant menu edit policy: %s %s", d.Key(), versions[d.Name])
-			}
-			refs = append(refs, "navigation.menu.order@1.0.0")
-			continue
-		}
-		if d.Name == "navigation.menu.read" {
-			if d.Version != "3.0.0" || !d.AllowsOrigin(contracts.OriginHumanUI) || d.AllowsOrigin(contracts.OriginAgent) ||
-				(p.Can(d.Name) && versions[d.Name] != "1.0.0") || (!p.Can(d.Name) && versions[d.Name] != "") {
-				t.Errorf("bootstrap shadowed the authorized menu: %s %s", d.Key(), versions[d.Name])
-			}
-			continue
-		}
-
-		if d.Name == "application.runtime.tableColumns.suggest" {
-			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) || d.Authorization != contracts.AuthorizationAuthenticated || !d.TransientResult || !d.ReadOnly || versions[d.Name] != "" {
-				t.Fatalf("unexpected AI column draft policy %s", d.Key())
-			}
-			continue
-		}
-		if !d.AllowsOrigin(contracts.OriginAgent) {
-			browserOnly := []string{
-				"mcp.capability.options",
-				"navigation.menu.visit",
-				"navigation.home.read", "navigation.home.save", "navigation.home.widget", "navigation.home.propose",
-				"ai.task.choose", "ai.task.cancel", "ai.team.get", "ai.team.cancel",
-				"ai.job.start", "ai.job.get", "ai.job.list", "ai.job.cancel", "ai.job.retry",
-			}
-			if !slices.Contains(browserOnly, d.Name) || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) || versions[d.Name] != "" || !slices.Contains(d.Tags, contracts.TagSessionRequired) {
-				t.Fatalf("unexpected browser-only action %s", d.Key())
-			}
-			continue
-		}
-		decision := policy.Admit(d, caller, contracts.OriginAgent)
-		protected := d.Output.HasConfidentialFields() || d.Input.NeedsConfidentialInput(contracts.Input{}) && (len(d.SecureInputFields) == 0 || slices.Contains(d.Tags, contracts.TagWorkbenchWrite))
-		resumeWithoutSession := decision.Approval != contracts.ApprovalAuto && (slices.Contains(d.Tags, contracts.TagSessionRequired) || d.TransientResult && !d.ReadOnly)
-		if slices.Contains(d.Tags, contracts.TagPrivateContext) || protected || resumeWithoutSession || !decision.Allowed {
-			if versions[d.Name] != "" {
-				t.Errorf("unusable Agent definition %s", d.Key())
-			}
-			continue
-		}
-		if versions[d.Name] != d.Version {
-			t.Errorf("authorized shared action %s missing from Agent (got %q)", d.Key(), versions[d.Name])
-		}
-	}
-	if version := versions["navigation.menu.read"]; version != "" {
-		// The web catalog pins the human bootstrap projection, not the
-		// independent management version.
-		refs = append(refs, "navigation.menu.read@"+version)
+	webPins, err := dispatcher.DefinitionsFor(ctx, refs)
+	if err != nil {
+		t.Fatal(err)
 	}
 	pinned, err := dispatcher.AgentDefinitionsFor(taskCtx, refs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pinned) != len(agent) {
-		t.Fatalf("eligible pinned Agent tools %d, expected %d", len(pinned), len(agent))
-	}
-	for _, d := range pinned {
-		if versions[d.Name] != d.Version {
-			t.Fatalf("pinned tool escaped active policy: %s", d.Key())
-		}
+	if !reflect.DeepEqual(exactDirectory(t, webPins), exactDirectory(t, human)) ||
+		!reflect.DeepEqual(exactDirectory(t, pinned), exactDirectory(t, agent)) {
+		t.Fatal("explicit version discovery differs from the same live definitions")
 	}
 	index := channelAgentTools(t, ctx, dispatcher, task)
 	remote := mcpDirectory(t, ctx, client)
@@ -230,11 +173,11 @@ func (evidence channelEvidence) channelCatalog(t *testing.T, ctx context.Context
 	expectedRemote := 0
 	for _, d := range agent {
 		name := d.ToolName()
-		if index[name] == nil || (page[d.Name] == "" && d.Name != "ai.task.request") {
+		if index[name] == nil || (page[d.Name] != d.Version && !d.IsInteractionProtocol()) {
 			t.Fatalf("unmatched Agent tool %s", d.Key())
 		}
 		checkToolInput(t, ctx, d, index[name], remote[name])
-		if len(d.SecureInputFields) > 0 || slices.Contains(d.Tags, contracts.TagSessionRequired) {
+		if d.RequiresSecureExchange() || slices.Contains(d.Tags, contracts.TagSessionRequired) {
 			if remote[name] != nil {
 				t.Fatalf("MCP advertised browser-dependent %s", d.Key())
 			}
@@ -284,8 +227,8 @@ func checkToolInput(t *testing.T, ctx context.Context, d contracts.Definition, l
 	model := d.Input.ModelInput()
 	if d.Name == "ai.config.read" {
 		for _, key := range []string{"toolSearch", "agentSearch"} {
-			if d.Input.Properties[key] == nil || model.Properties[key] != nil {
-				t.Fatalf("%s: %s must only be advertised to the configuration UI", d.Key(), key)
+			if d.Input.Properties[key] == nil || !reflect.DeepEqual(model.Properties[key], d.Input.Properties[key]) {
+				t.Fatalf("%s: %s must have the same search input for UI and Agent", d.Key(), key)
 			}
 		}
 	}
@@ -403,9 +346,17 @@ func TestCapabilityChannelParity(t *testing.T) {
 				if e != nil {
 					t.Fatal(e)
 				}
+				if seen[info.Name] || index[info.Name] == nil {
+					t.Fatalf("duplicate or unauthorized published tool %s", info.Name)
+				}
 				seen[info.Name] = true
 			}
-			if seen["identity_account_create"] != workbench || seen["notification_send"] != workbench || seen["mcp_connection_setCredential"] || !seen["project_get"] {
+			for name := range index {
+				if !seen[name] {
+					t.Errorf("authorized tool %s missing from published Agent, workbench=%t", name, workbench)
+				}
+			}
+			if !seen["identity_account_create"] || !seen["notification_send"] || !seen["mcp_connection_setCredential"] || !seen["project_create"] || !seen["project_get"] || !seen["identity_mfa_enroll"] || !seen["mcp_token_create"] {
 				t.Fatalf("unexpected tool set for published Agent, workbench=%t", workbench)
 			}
 		}
@@ -413,23 +364,20 @@ func TestCapabilityChannelParity(t *testing.T) {
 	t.Run("session and result boundaries", func(t *testing.T) {
 		for _, field := range []string{"toolSearch", "agentSearch"} {
 			input := contracts.Input{field: map[string]any{"keyword": "project"}}
-			checkSucceeded(t, owner.invoke(t, "ai.config.read", input, true))
-			denied := agentCall(t, ctx, index, "ai_config_read", input)
-			if denied.ErrorCode != "forbidden" || denied.Data != nil {
-				t.Fatalf("non-UI %s was not denied: %s %s", field, denied.Status, denied.ErrorCode)
-			}
-			if response, e := remote.CallTool(ctx, &sdk.CallToolParams{Name: "ai_config_read", Arguments: input}); e == nil && !response.IsError {
-				t.Fatalf("MCP accepted %s", field)
+			web := decodeData[map[string]any](t, owner.invoke(t, "ai.config.read", input, true))
+			ai := agentCall(t, ctx, index, "ai_config_read", input)
+			mcp := remoteCall(t, ctx, remote, "ai_config_read", input, "")
+			if ai.Status != contracts.StatusSucceeded || mcp.Status != contracts.StatusSucceeded || !reflect.DeepEqual(web, ai.Data) || !reflect.DeepEqual(web, mcp.Data) {
+				t.Fatalf("configuration search mismatch for %s: %s/%s", field, ai.ErrorCode, mcp.ErrorCode)
 			}
 		}
-		// A task-principal resume cannot satisfy the active-session check.
-		// Even a pinned call must not create an impossible confirmation card.
+		// The interactive Agent uses the original live session, with no extra card.
 		result, err := dispatcher.Invoke(ctx, gateway.Request{
 			Name: "identity.review.start", Version: "1.0.0", Origin: contracts.OriginAgent,
 			Input: contracts.Input{}, IdempotencyKey: "session-only-review",
 		})
-		if contracts.Code(err) != "forbidden" || result != nil {
-			t.Fatalf("unexpected session-only approval: %+v, %v", result, err)
+		if err != nil || result == nil || result.Status != contracts.StatusSucceeded || result.ApprovalID != 0 {
+			t.Fatalf("interactive access review failed: %+v, %v", result, err)
 		}
 		var cards int
 		if err = pool.QueryRow(ctx, `SELECT count(*) FROM cap_approvals WHERE tenant_id='tenant-a' AND capability='identity.review.start'`).Scan(&cards); err != nil || cards != 0 {
@@ -442,18 +390,16 @@ func TestCapabilityChannelParity(t *testing.T) {
 		if response, e := remote.CallTool(ctx, &sdk.CallToolParams{Name: "identity_session_list", Arguments: contracts.Input{}}); e == nil && !response.IsError {
 			t.Fatal("session-only tool callable using an MCP token")
 		}
-		// The complete Runtime catalog exceeds both adapter limits. A caller
-		// must still be able to identify and inspect the committed receipt.
 		checkReceipt := func(result contracts.Result) {
 			t.Helper()
-			if result.Status != contracts.StatusSucceeded || result.InvocationID == "" || result.TraceID == "" || result.ErrorCode != "result_too_large" || result.Data != nil {
+			if result.Status != contracts.StatusSucceeded || result.InvocationID == "" || result.TraceID == "" || result.ErrorCode != "" || result.Data == nil {
 				t.Fatalf("unexpected receipt: %q %s %s", result.InvocationID, result.Status, result.ErrorCode)
 			}
 			checkStatus(t, owner.request(t, "GET", "/api/capabilities/history/"+result.InvocationID, nil, false), 200)
 		}
 		checkReceipt(agentCall(t, ctx, index, "application_runtime_list", contracts.Input{}))
 		response, err := remote.CallTool(ctx, &sdk.CallToolParams{Name: "application_runtime_list", Arguments: contracts.Input{}})
-		if err != nil || !response.IsError {
+		if err != nil || response.IsError {
 			t.Fatalf("large MCP result: %v", err)
 		}
 		checkReceipt(decodePayload[contracts.Result](t, response.StructuredContent))
@@ -517,17 +463,13 @@ func TestCapabilityChannelParity(t *testing.T) {
 			} else {
 				pending = remoteCall(t, ctx, remote, "example_record_archive", input, "remote-archive")
 			}
-			if pending.Status != contracts.StatusAwaitingApproval || pending.ApprovalID == 0 {
-				t.Fatalf("archive did not stop for confirmation: %s %s", pending.Status, pending.ErrorCode)
+			if pending.Status != contracts.StatusSucceeded || pending.ApprovalID != 0 || pending.InvocationID == "" {
+				t.Fatalf("same archive policy expected: %s %s", pending.Status, pending.ErrorCode)
 			}
-			if current := call("example_record_get", input); !reflect.DeepEqual(current.Data, want.Data) {
-				t.Fatal("record changed before approval")
-			}
-			decision := owner.request(t, "POST", fmt.Sprintf("/api/capabilities/approvals/%d/decisions", pending.ApprovalID), map[string]any{"approve": true}, true)
-			checkStatus(t, decision, 200)
-			approved := decodeBody[gen.CapabilityResult](t, decision)
-			if approved.Status != "succeeded" || approved.InvocationID != pending.InvocationID {
-				t.Fatal("approval lost the originating invocation", approved.Status, approved.ErrorCode)
+			current := call("example_record_get", input)
+			webCurrent := invokeCapability(t, owner, "example.record.get", map[string]any{"input": input})
+			if string(current.Status) != webCurrent.Status || !reflect.DeepEqual(current.Data, webCurrent.Data) || reflect.DeepEqual(current.Data, want.Data) {
+				t.Fatal("archive did not produce the same state through both channels")
 			}
 		}
 	})
@@ -609,19 +551,33 @@ func TestCapabilityChannelParity(t *testing.T) {
 		if _, found := mcpDirectory(t, rc, mc)["example_record_list"]; found {
 			t.Fatal("revoked MCP action visible")
 		}
-		fresh, err := dispatcher.AgentDefinitions(rc)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, d := range fresh {
-			if d.Name == "example.record.list" {
-				t.Fatal("revoked Agent tool visible")
-			}
-		}
+		assertRevokedFromDirectories(t, rc, dispatcher, "example.record.list", "1.0.0")
 		t.Run("temporary browser grant", func(t *testing.T) {
 			testTemporaryChannelGrant(t, iam, dispatcher, owner, reader, mc)
 		})
 	})
+}
+
+func assertRevokedFromDirectories(t *testing.T, ctx context.Context, dispatcher *gateway.Gateway, name, version string) {
+	t.Helper()
+	for _, load := range []func(context.Context) ([]contracts.Definition, error){dispatcher.Definitions, dispatcher.AgentDefinitions} {
+		defs, err := load(ctx)
+		if err != nil || slices.ContainsFunc(defs, func(d contracts.Definition) bool { return d.Name == name }) {
+			t.Fatalf("current discovery retained revoked %s: %v", name, err)
+		}
+	}
+	for _, load := range []func(context.Context, []string) ([]contracts.Definition, error){dispatcher.DefinitionsFor, dispatcher.AgentDefinitionsFor} {
+		defs, err := load(ctx, []string{name + "@" + version})
+		if err != nil || len(defs) != 0 {
+			t.Fatalf("pinned discovery retained revoked %s: %v", name, err)
+		}
+	}
+	for _, origin := range []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent} {
+		result, err := dispatcher.Invoke(ctx, gateway.Request{Name: name, Version: version, Origin: origin, Input: contracts.Input{}})
+		if contracts.Code(err) != "forbidden" || result != nil {
+			t.Fatalf("old %s reference %s callable after revocation: %v", origin, name, err)
+		}
+	}
 }
 
 func testTemporaryChannelGrant(t *testing.T, iam *identity.Service, dispatcher *gateway.Gateway, owner, reader iamClient, remote *sdk.ClientSession) {
@@ -653,19 +609,19 @@ func testTemporaryChannelGrant(t *testing.T, iam *identity.Service, dispatcher *
 	if err != nil || !slices.ContainsFunc(human, func(d contracts.Definition) bool { return d.Name == name }) {
 		t.Fatalf("temporary grant missing from browser discovery: %v", err)
 	}
-	// Explicitly refresh a *browser* principal with the active lease. Both
-	// dynamic and pinned Agent discovery must still project formal grants only.
+	// Same live grant and OWN scope, including exact-version calls.
 	agent, err := dispatcher.AgentDefinitions(ctx)
-	if err != nil || slices.ContainsFunc(agent, func(d contracts.Definition) bool { return d.Name == name }) {
-		t.Fatalf("session grant visible in Agent discovery: %v", err)
+	if err != nil || !slices.ContainsFunc(agent, func(d contracts.Definition) bool { return d.Name == name }) {
+		t.Fatalf("missing session grant: %v", err)
 	}
 	pinned, err := dispatcher.AgentDefinitionsFor(ctx, []string{name + "@1.0.0"})
-	if err != nil || len(pinned) != 0 {
-		t.Fatalf("pinned tool inherited a temporary browser grant: %v", err)
+	if err != nil || len(pinned) != 1 {
+		t.Fatal("pinned discovery lost temporary grant", err)
 	}
-	result, err := dispatcher.Invoke(ctx, gateway.Request{Name: name, Version: "1.0.0", Origin: contracts.OriginAgent, Input: contracts.Input{}})
-	if contracts.Code(err) != "forbidden" || result != nil {
-		t.Fatalf("Agent used temporary browser grant: %v", err)
+	read := gateway.Request{Name: name, Version: "1.0.0", Origin: contracts.OriginAgent, Input: contracts.Input{}}
+	result, err := dispatcher.Invoke(ctx, read)
+	if err != nil || result == nil || result.Status != contracts.StatusSucceeded || !reflect.DeepEqual(decodePayload[struct{ Items []struct{ ID int64 } }](t, result.Data), data) {
+		t.Fatal("Agent lost temporary OWN scope", err)
 	}
 	advertised := decodeData[[]string](t, reader.invoke(t, "mcp.capability.list", contracts.Input{}, true))
 	if slices.Contains(advertised, toolName) || mcpDirectory(t, ctx, remote)[toolName] != nil {
@@ -676,6 +632,7 @@ func testTemporaryChannelGrant(t *testing.T, iam *identity.Service, dispatcher *
 	}
 	checkStatus(t, owner.request(t, http.MethodPost, fmt.Sprintf("%s/%d/revoke", path, id), nil, true), http.StatusOK)
 	checkStatus(t, reader.invoke(t, name, contracts.Input{}, true), http.StatusForbidden)
+	assertRevokedFromDirectories(t, ctx, dispatcher, name, "1.0.0")
 }
 
 func recordPageCursor(t *testing.T, result contracts.Result) string {

@@ -91,6 +91,11 @@ func TestWecomDepartmentSync(t *testing.T) {
 	}
 	run := func(in obj) obj { t.Helper(); return decodePayload[obj](t, h.ok(t, h.root, apply, in).Data) }
 	before := plan()
+	agentPreview, err := h.callWith(t, h.root, preview, obj{}, "", c.OriginAgent)
+	succeeded(t, agentPreview, err)
+	if decodePayload[obj](t, agentPreview.Data)["digest"] != before["digest"] {
+		t.Fatal("same directory and administrator produced a different preview digest")
+	}
 	d.tree[0].Name = "Machining"
 	if _, err := h.call(t, h.root, apply, before); c.Code(err) != "conflict" {
 		t.Fatalf("stale plan: %v", err)

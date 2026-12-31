@@ -1,6 +1,7 @@
 import { MenuActivated } from "@/features/identity/menu-activation";
 import { Alert } from "@/components/ui/alert";
 import { PageHeading } from "@/components/shared/page-heading";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -14,12 +15,15 @@ import {
   aiStatus,
   aiUpdateConversation,
 } from "@/api/generated/baseline";
-import type { AIConversation } from "@/api/generated/models";
+import type { AIConversation, AIStatus } from "@/api/generated/models";
 import { ApiError } from "@/api/client/request";
 import { aiDeleteConversation } from "@/lib/capabilities";
 import { pollingInterval } from "@/lib/query-state";
 
-import { useWorkspaceActive } from "@/features/application-runtime/workspace";
+import {
+  useWorkspaceActive,
+  WorkspacePanel,
+} from "@/features/application-runtime/workspace";
 import { useSession } from "@/features/identity/auth";
 import {
   ComponentObservations,
@@ -32,28 +36,28 @@ import { TaskList } from "./tasks";
 import { useAiKey } from "./shared";
 import "./ai.css";
 
-// The workbench is one page with two panes: a task list on the left and the
-// conversation on the right. A task list entry is a conversation, so opening one
-// restores its turns and the next question continues the same thread.
-export function AiPage() {
+// Home shares the active conversation. Only the full workbench loads the task list.
+export function AiPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation(["ai", "admin", "runtime"]);
   const session = useSession();
   const pageActive = useWorkspaceActive();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const [firstSession] = useState(
-    () => params.get("session") || crypto.randomUUID(),
+  const selected = params.get("session");
+  const [lastSession, setLastSession] = useState(
+    () => selected || crypto.randomUUID(),
   );
-  const active = params.get("session") || firstSession;
-  const [opened, setOpened] = useState<string[]>([firstSession]);
-  // The automation entry opens the task list of the automation application.
-  const canManageAutomation = session.permissions.includes(
-    "automation.task.list",
-  );
+  // Plain menu links to /home and /ai keep the current conversation. A deep
+  // link (including browser back/forward) explicitly selects a different one.
+  const active = selected || lastSession;
+  const [opened, setOpened] = useState<string[]>([active]);
+  if (active !== lastSession) {
+    setLastSession(active);
+    if (!opened.includes(active)) setOpened([...opened, active]);
+  }
   const [localTasks, setLocalTasks] = useState<AIConversation[]>([]);
   const [running, setRunning] = useState<ReadonlySet<string>>(new Set());
   function open(sessionId: string) {
-    setOpened((current) => [...new Set([...current, active, sessionId])]);
     setParams((previous) => {
       const next = new URLSearchParams(previous);
       next.set("session", sessionId);
@@ -70,28 +74,33 @@ export function AiPage() {
   const canObserve =
     allowed && session.permissions.includes(componentObservationsCapability);
   const focusRef = params.get("handoff") || undefined;
-  const inbox = Boolean(focusRef || params.get("view") === "tasks");
-  const observing = canObserve && params.get("view") === "components";
+  const inbox =
+    !embedded && Boolean(focusRef || params.get("view") === "tasks");
+  const observing =
+    !embedded && !inbox && canObserve && params.get("view") === "components";
+  const chatting = !inbox && !observing;
   const status = useQuery({
     queryKey: useAiKey("status"),
     queryFn: ({ signal }) => aiStatus({ signal }),
     meta: workbenchStatusMeta,
     retry: false,
-    enabled: pageActive && allowed && !observing && !inbox,
+    enabled: pageActive && allowed && chatting,
     staleTime: 60000,
     refetchOnMount: "always",
   });
   const conversationsKey = useAiKey("conversations");
   const runsKey = useAiKey("runs");
   const jobsKey = useAiKey("jobs");
+  const snapshot = status.data?.status === 200 ? status.data.data : undefined;
+  const showWorkbench =
+    !embedded || !!(snapshot?.enabled && snapshot.configured);
   const conversations = useQuery({
     queryKey: conversationsKey,
     queryFn: ({ signal }) => aiConversations({ limit: 100 }, { signal }),
     retry: false,
-    enabled: pageActive && allowed && !observing && !inbox,
+    enabled: pageActive && allowed && chatting && !embedded,
     refetchInterval: ({ state }) => pollingInterval(state.error, 15000),
   });
-  const snapshot = status.data?.status === 200 ? status.data.data : undefined;
   const storedTasks =
     conversations.data?.status === 200 ? conversations.data.data : [];
   const tasks = [
@@ -192,112 +201,146 @@ export function AiPage() {
     );
   }
 
-  if (inbox) return <TaskInbox focusRef={focusRef} />;
-  if (observing) return <ComponentObservations />;
+  if (!showWorkbench) {
+    return status.isError ? (
+      <ErrorBanner error={status.error} onRetry={() => void status.refetch()} />
+    ) : null;
+  }
 
   return (
-    <div className="ai-workspace">
-      <MenuActivated />
-      <PageHeading title={t("ai:title")}>
-        {snapshot && (
-          <Badge variant="outline">
-            {snapshot.enabled ? t("ai:runtime.on") : t("ai:runtime.off")}
-          </Badge>
+    <>
+      {inbox && <TaskInbox focusRef={focusRef} />}
+      {observing && <ComponentObservations />}
+      <WorkspacePanel className="ai-workspace" visible={chatting}>
+        {!embedded && chatting && (
+          <>
+            <MenuActivated />
+            <WorkbenchHeading snapshot={snapshot} canObserve={canObserve} />
+          </>
         )}
-        {snapshot && (
-          <Badge variant="secondary">
-            {t("ai:runtime.capabilities", { total: snapshot.capabilityCount })}
-          </Badge>
+        <div className="ai-layout">
+          {!embedded && (
+            <TaskList
+              tasks={tasks}
+              loading={conversations.isPending && !tasks.length}
+              loadError={conversations.error}
+              onRetry={() => void conversations.refetch()}
+              active={
+                tasks.some((item) => item.sessionId === active) ? active : null
+              }
+              runningSessionIds={running}
+              onNew={create}
+              onOpen={open}
+              onRename={(sessionId, title) =>
+                updateConversation(sessionId, { title })
+              }
+              onArchive={async (sessionId, archived) => {
+                await updateConversation(sessionId, { archived });
+                if (archived && active === sessionId) create();
+              }}
+              onDelete={deleteConversation}
+            />
+          )}
+          {opened.map((id) => (
+            <div key={id} hidden={id !== active} className="ai-session">
+              <Workbench
+                embedded={embedded}
+                onNew={create}
+                sessionId={id}
+                active={chatting && id === active}
+                onRunState={runState}
+                onTurnComplete={() => {
+                  void client.invalidateQueries({ queryKey: conversationsKey });
+                }}
+              />
+            </div>
+          ))}
+        </div>
+        {pageActive && chatting && params.get("view") === "jobs" && (
+          <BackgroundJobs onOpen={open} />
         )}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            const next = new URLSearchParams(params);
-            next.set("view", "jobs");
-            next.delete("job");
-            setParams(next);
-          }}
-        >
-          <ListChecks aria-hidden />
-          {t("ai:jobs.title")}
-        </Button>
+      </WorkspacePanel>
+    </>
+  );
+}
+
+function WorkbenchHeading({
+  snapshot,
+  canObserve,
+}: {
+  snapshot?: AIStatus;
+  canObserve: boolean;
+}) {
+  const { t } = useTranslation(["ai", "admin", "runtime"]);
+  const session = useSession();
+  const [params, setParams] = useSearchParams();
+  // The automation entry opens the task list of the automation application.
+  const canManageAutomation = session.permissions.includes(
+    "automation.task.list",
+  );
+  return (
+    <PageHeading title={t("ai:title")}>
+      {snapshot && (
+        <Badge variant="outline">
+          {snapshot.enabled ? t("ai:runtime.on") : t("ai:runtime.off")}
+        </Badge>
+      )}
+      {snapshot && (
+        <Badge variant="secondary">
+          {t("ai:runtime.capabilities", { total: snapshot.capabilityCount })}
+        </Badge>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => {
+          const next = new URLSearchParams(params);
+          next.set("view", "jobs");
+          next.delete("job");
+          setParams(next);
+        }}
+      >
+        <ListChecks aria-hidden />
+        {t("ai:jobs.title")}
+      </Button>
+      <Button
+        variant="outline"
+        nativeButton={false}
+        render={<Link to="/ai?view=tasks" />}
+      >
+        <Inbox aria-hidden />
+        {t("ai:handoff.title")}
+      </Button>
+      {canObserve && (
         <Button
           variant="outline"
           nativeButton={false}
-          render={<Link to="/ai?view=tasks" />}
+          render={<Link to="/ai?view=components" />}
         >
-          <Inbox aria-hidden />
-          {t("ai:handoff.title")}
+          <Activity aria-hidden />
+          {t("runtime:ai.observations.title")}
         </Button>
-        {canObserve && (
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link to="/ai?view=components" />}
-          >
-            <Activity aria-hidden />
-            {t("runtime:ai.observations.title")}
-          </Button>
-        )}
-        {session.permissions.includes("ai.usage.summary") && (
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link to="/ai/usage" />}
-          >
-            <ChartColumn aria-hidden />
-            {t("ai:usage.title")}
-          </Button>
-        )}
-        {canManageAutomation && (
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link to="/ai/automation" />}
-          >
-            <Clock aria-hidden />
-            {t("ai:automation.heading")}
-          </Button>
-        )}
-      </PageHeading>
-      <div className="ai-layout">
-        <TaskList
-          tasks={tasks}
-          loading={conversations.isPending && !tasks.length}
-          loadError={conversations.error}
-          onRetry={() => void conversations.refetch()}
-          active={
-            tasks.some((item) => item.sessionId === active) ? active : null
-          }
-          runningSessionIds={running}
-          onNew={create}
-          onOpen={open}
-          onRename={(sessionId, title) =>
-            updateConversation(sessionId, { title })
-          }
-          onArchive={async (sessionId, archived) => {
-            await updateConversation(sessionId, { archived });
-            if (archived && active === sessionId) create();
-          }}
-          onDelete={deleteConversation}
-        />
-        {[...new Set([...opened, active])].map((id) => (
-          <div key={id} hidden={id !== active} className="ai-session">
-            <Workbench
-              sessionId={id}
-              active={id === active}
-              onRunState={runState}
-              onTurnComplete={() => {
-                void client.invalidateQueries({ queryKey: conversationsKey });
-              }}
-            />
-          </div>
-        ))}
-      </div>
-      {pageActive && params.get("view") === "jobs" && (
-        <BackgroundJobs onOpen={open} />
       )}
-    </div>
+      {session.permissions.includes("ai.usage.summary") && (
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/ai/usage" />}
+        >
+          <ChartColumn aria-hidden />
+          {t("ai:usage.title")}
+        </Button>
+      )}
+      {canManageAutomation && (
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/ai/automation" />}
+        >
+          <Clock aria-hidden />
+          {t("ai:automation.heading")}
+        </Button>
+      )}
+    </PageHeading>
   );
 }

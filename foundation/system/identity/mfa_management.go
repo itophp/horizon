@@ -12,6 +12,10 @@ import (
 	"horizon/internal/repository/dbgen"
 )
 
+func mfaCredentialProof(operation string) *contracts.CredentialProof {
+	return &contracts.CredentialProof{Capability: "identity.mfa.reauthenticate", Version: identityVersion, Operation: operation}
+}
+
 func (s *Service) mfaManagementEntries() []registry.Entry {
 	tags := []string{"identity", contracts.AuthenticatedActionTag}
 
@@ -32,6 +36,7 @@ func (s *Service) mfaManagementEntries() []registry.Entry {
 			"totp_credential", "", []string{name + ".completed"}, contracts.Object(map[string]*contracts.Schema{
 				"proof": contracts.Str(64, 64),
 			}, "proof"))
+		definition.CredentialProof = mfaCredentialProof(operation)
 		definition.Entities = []string{"totp_credential", "mfa_recovery_code"}
 		definition.Authorization = contracts.AuthorizationAuthenticated
 		definition.TransientResult, definition.Tags = true, tags

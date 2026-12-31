@@ -47,7 +47,13 @@ const (
 	TagSealedApprovalInput       = "sealed-approval-input"
 	TagSeparatePrincipalApproval = "separate-principal-approval"
 	TagWorkbenchWrite            = "workbench-write"
-	TagPrivateContext            = "private-context"
+	// TagAssistantWrite opts a confirmed workbench action into an explicitly
+	// configured interactive assistant. Background profiles never inherit it.
+	TagAssistantWrite = "assistant-write"
+	TagPrivateContext = "private-context"
+	// Interaction protocols implement a particular turn of a user/agent
+	// exchange. They do not confer authority over a business operation.
+	TagInteractionProtocol = "interaction-protocol"
 	// TagSessionRequired describes an executor that checks the active browser
 	// session, not just a durable account or role grant.
 	TagSessionRequired   = "session-required"
@@ -116,6 +122,13 @@ type ChoiceProjection struct {
 	Target, Scope string
 }
 
+// CredentialProof binds a secure form to a registered, session-scoped
+// verifier. Fields maps verifier inputs to original public input keys.
+type CredentialProof struct {
+	Capability, Version, Operation string
+	Fields                         map[string]string `json:",omitempty"`
+}
+
 type Definition struct {
 	Choice    ChoiceProjection `json:"-"`
 	Discovery Discovery        `json:"-"`
@@ -125,7 +138,8 @@ type Definition struct {
 	Application       string
 	InputAccess       []FieldAccess
 	OutputAccess      []FieldAccess
-	SecureInputFields []string `json:",omitempty"`
+	CredentialProof   *CredentialProof `json:",omitempty"`
+	SecureInputFields []string         `json:",omitempty"`
 	Layer             Layer
 	Kind              Kind
 	Reads             []string
@@ -158,8 +172,20 @@ type Definition struct {
 	// declared so the registry can validate and so UI/tooling can show the
 	// closed loop before the capability ever runs.
 	SuccessEvents []string
-	Tags          []string
-	Executor      string
+	// ObjectKey names the ID namespace within Entity. Both the producing
+	// action and a read that resolves its aggregate ID must opt in. Two
+	// record kinds in one table need distinct keys, even for a shared event.
+	ObjectKey string `json:",omitempty"`
+	// ReadEvents narrows an object query to the lifecycle stages at which
+	// that projection exists, e.g. a record available only after confirmation.
+	ReadEvents []string `json:",omitempty"`
+	// ObjectEvents is the subset whose aggregate is Entity and whose ID
+	// addresses that object. Batch receipts, other aggregates and events
+	// without a stable object key must not be used for object lookups.
+	// A deletion cannot be resolved through a live-record read.
+	ObjectEvents []string `json:",omitempty"`
+	Tags         []string
+	Executor     string
 	// WorkflowHash is assigned by deployment assembly from the resolved workflow.
 	WorkflowHash string `json:"-"`
 	ReadOnly     bool
@@ -272,6 +298,7 @@ type Activation struct {
 	Application  string
 }
 type Handler struct {
+	NeedsProof func(context.Context, string, Input) (bool, error)
 	// ActivationSources resolves only trusted static catalog references from a validated input.
 	ActivationSources func(Input) ([]Activation, error)
 	Execute           Executor
@@ -298,6 +325,8 @@ type Caller struct {
 	TenantID  string
 	AccountID int64
 	Admin     bool
+	// Machine identifies an independently authorized machine credential.
+	Machine bool
 	// RestrictAdmin requires even administrators to use their resolved catalog grants.
 	RestrictAdmin bool
 	Grants        []string
@@ -328,7 +357,7 @@ func (d Definition) Redact(in Input) map[string]any {
 		if d.Input != nil {
 			field = d.Input.Properties[key]
 		}
-		if !ok || confidentialField(key, field) || field.NeedsConfidentialInput(value) {
+		if !ok || d.Input != nil && d.Input.BusinessData || confidentialField(key, field) || field.HasSensitiveFields() || field.NeedsConfidentialInput(value) {
 			continue
 		}
 		if text, isText := value.(string); isText {
@@ -374,6 +403,10 @@ func (d Definition) Problems() []string {
 	out = append(out, d.authorizationProblems()...)
 	out = append(out, d.taxonomyProblems()...)
 	out = append(out, d.workflowExecutorProblems()...)
+	if !d.IsInteractionProtocol() && !slices.Contains(d.Tags, TagRemoteMCPRequired) &&
+		slices.Contains(d.AllowedOrigins, OriginAgent) != slices.Contains(d.AllowedOrigins, OriginHumanUI) {
+		out = append(out, "business actions must share human and Agent origins")
+	}
 	if len(d.SecureInputFields) > 0 && !d.validSecureInput() {
 		out = append(out, "secure input requires an idempotent atomic write with required confidential string fields and a public result")
 	}
@@ -450,6 +483,32 @@ func (d Definition) Problems() []string {
 	if len(d.SuccessEvents) == 0 && !d.ReadOnly {
 		out = append(out, "write capabilities must declare at least one success event")
 	}
+	if d.ObjectKey != "" {
+		if d.Entity == "" || strings.TrimSpace(d.ObjectKey) != d.ObjectKey {
+			out = append(out, "an object key requires an entity and a nonblank namespace")
+		}
+		if d.ReadOnly {
+			var id *Schema
+			if d.Input != nil {
+				id = d.Input.Properties["id"]
+			}
+			if id == nil || (id.Type != "string" && id.Type != "integer") {
+				out = append(out, "object queries require a string or integer id")
+			}
+		} else if len(d.ObjectEvents) == 0 {
+			out = append(out, "an object producer must declare its addressable events")
+		}
+	}
+	for _, event := range d.ReadEvents {
+		if !d.ReadOnly || d.ObjectKey == "" || event == "" {
+			out = append(out, "read events require a keyed object query and named events")
+		}
+	}
+	for _, event := range d.ObjectEvents {
+		if event == "" || d.ReadOnly || d.ObjectKey == "" || !containsName(d.SuccessEvents, event) {
+			out = append(out, "object events require a write with an object key and a declared success event")
+		}
+	}
 	if len(d.Entities) > 0 && !containsName(d.Entities, d.Entity) {
 		// The primary entity must be part of the declared set, otherwise the
 		// permission projection and the audit trail disagree about the object.
@@ -496,6 +555,19 @@ func (d Definition) AllowsAnonymous() bool {
 }
 
 // AllowsOrigin is a declaration filter, never a replacement for Gateway policy.
+func (d Definition) IsInteractionProtocol() bool {
+	return slices.Contains(d.Tags, TagInteractionProtocol)
+}
+
+// BusinessOrigin is used only for entry authorization. Audit, task binding,
+// external credential transport and proof of user participation keep the origin.
+func (d Definition) BusinessOrigin(origin Origin) Origin {
+	if origin == OriginAgent && !d.IsInteractionProtocol() && !slices.Contains(d.Tags, TagRemoteMCPRequired) {
+		return OriginHumanUI
+	}
+	return origin
+}
+
 func (d Definition) AllowsOrigin(origin Origin) bool {
 	return slices.Contains(d.AllowedOrigins, origin) || (origin != OriginAnonymous && len(d.AllowedOrigins) == 0)
 }

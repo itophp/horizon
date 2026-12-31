@@ -13,6 +13,7 @@ import (
 	"horizon/applications/aiusage"
 	"horizon/applications/approval"
 	"horizon/applications/attendance"
+	"horizon/applications/digitalemployees"
 	"horizon/applications/documents"
 	"horizon/applications/example"
 	"horizon/applications/hr"
@@ -144,6 +145,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	manager := plugin.New(
 		aiusage.Plugin{},
 		enterprise, approvals, approval.SyncPlugin{Owner: approvals},
+		digitalemployees.Plugin{Module: digitalemployees.New(core.Pool)},
 		documents.Plugin{Core: core},
 		accounts,
 		personnel,

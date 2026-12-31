@@ -8,22 +8,25 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
+	"horizon/foundation/ai/usage"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 
 	"github.com/cloudwego/eino/components/tool"
+	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
 )
-
-// maxResult bounds what one tool result may add to the model context.
-const maxResult = 12000
 
 // Adapter builds the tool set for one run.
 type Adapter struct {
 	Gateway *gateway.Gateway
 	Task    gateway.TaskReference
+	// RunRef gives a component its own causation and idempotency namespace.
+	// A component run is not a workbench task and must never borrow its ID.
+	RunRef  string
 	TraceID string
 	Depth   int
 	Observe func(capability, status string)
@@ -73,10 +76,10 @@ func (t *capabilityTool) Info(context.Context) (*schema.ToolInfo, error) {
 	if t.definition.Choice.Key != "" {
 		description += " This result can be used for clarification. If multiple candidates match, use the invocationId to request a selection."
 	}
-	if len(t.definition.SecureInputFields) > 0 {
-		description += " Supply the non-secret configuration to open a secure form in this conversation. The user enters credentials in that form."
-	} else if t.definition.Input.HasConfidentialFields() || t.definition.Output.HasConfidentialFields() {
-		description += " Complete any confidential exchange in the secure application form. Never ask for credentials or verification codes in chat."
+	if t.definition.RequiresSecureExchange() {
+		description += " Supply only the business fields shown to open a secure form. The signed-in user enters or receives credentials there. Never ask for or include credentials in chat. Wait for the final receipt before reporting success."
+	} else if t.definition.Input.HasConfidentialFields() {
+		description += " Use only the fields shown. Optional credentials belong in the secure application form, never in chat."
 	}
 	return &schema.ToolInfo{
 		Name:        t.definition.ToolName(),
@@ -103,39 +106,57 @@ func (t *capabilityTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 		observe("failed")
 		return envelope{OK: false, Status: "failed", ErrorCode: "context_changed"}.String(), nil
 	}
+	ref := t.adapter.RunRef
+	if ref == "" {
+		ref = fmt.Sprintf("run:%d", t.adapter.Task.RunID)
+	}
 	key := ""
 	if t.definition.Idempotency.Required {
-		key = fmt.Sprintf("run:%d:%s:%s", t.adapter.Task.RunID, t.definition.Name, contracts.Digest(input))
+		key = ref + ":" + t.definition.Name + ":" + contracts.Digest(input)
 	}
 	observe("running")
 	if t.adapter.Task.RunID > 0 {
 		ctx = gateway.WithTaskReference(ctx, t.adapter.Task)
 	}
-	result, err := t.adapter.Gateway.Invoke(ctx, gateway.Request{
+	receiptCtx := usage.CapabilityContext(ctx)
+	started := time.Now()
+	result, err := t.adapter.Gateway.Invoke(usage.WithoutExchangeRecording(ctx), gateway.Request{
 		Name: t.definition.Name, Version: t.definition.Version, Input: input,
 		IdempotencyKey: key, Origin: contracts.OriginAgent,
 		CorrelationID: t.adapter.TraceID,
-		CausationID:   fmt.Sprintf("run:%d", t.adapter.Task.RunID),
+		CausationID:   ref,
 		TriggerDepth:  t.adapter.Depth,
 	})
+	duration := time.Since(started)
+	var out envelope
 	if err != nil {
-		observe("failed")
-		return envelope{OK: false, Status: "failed", ErrorCode: governance.Code(err), Issue: governance.PublicIssue(err)}.String(), nil
-	}
-	observe(string(result.Status))
-	out := envelope{
-		OK: result.Status == contracts.StatusSucceeded, Status: string(result.Status),
-		InvocationID: result.InvocationID, Data: result.Data, EventIDs: result.EventIDs,
-		ErrorCode: result.ErrorCode, Issue: result.Issue, ApprovalID: result.ApprovalID,
-		Replayed: result.Replayed, TraceID: result.TraceID,
-	}
-	if result.Status == contracts.StatusAwaitingApproval {
-		out.OK = false
-		out.ErrorCode = "approval_required"
-		if len(t.definition.SecureInputFields) > 0 {
-			out.ErrorCode = "secure_input_pending"
+		out = envelope{Status: "failed", ErrorCode: governance.Code(err), Issue: governance.PublicIssue(err)}
+	} else {
+		out = envelope{
+			OK: result.Status == contracts.StatusSucceeded, Status: string(result.Status),
+			InvocationID: result.InvocationID, EventIDs: result.EventIDs,
+			ErrorCode: result.ErrorCode, Issue: result.Issue, ApprovalID: result.ApprovalID,
+			Replayed: result.Replayed, TraceID: result.TraceID,
+		}
+		// Secret results are delivered only to the holder of the original
+		// secure form. A model can use the receipt, never that response.
+		if !t.definition.Output.HasConfidentialFields() {
+			out.Data = result.Data
+		}
+		if result.Status == contracts.StatusAwaitingApproval {
+			out.ErrorCode = "approval_required"
+			if t.definition.RequiresSecureExchange() {
+				out.ErrorCode = "secure_input_pending"
+			}
 		}
 	}
+	observe(out.Status)
+	projected, _ := json.Marshal(t.definition.Redact(input))
+	usage.RecordCapability(receiptCtx, usage.CapabilityCall{
+		Capability: t.definition.Name, Version: t.definition.Version, ToolCallID: compose.GetToolCallID(ctx),
+		Status: out.Status, DurationMs: duration.Milliseconds(), Input: string(projected), Output: out.recordedOutput(t.definition),
+		InvocationID: out.InvocationID, ErrorCode: out.ErrorCode, ApprovalID: out.ApprovalID,
+	})
 	return out.String(), nil
 }
 
@@ -152,17 +173,34 @@ type envelope struct {
 	ApprovalID   int64                      `json:"approvalId,omitempty"`
 }
 
+// Keep the receipt even when its authorized payload must stay out of logs.
+func (e envelope) recordedOutput(d contracts.Definition) string {
+	if d.TransientResult || d.Output.HasSensitiveFields() {
+		e.Data = nil
+	}
+	output, _ := json.Marshal(e)
+	return string(output)
+}
+
 func (e envelope) String() string {
 	raw, err := json.Marshal(e)
 	if err != nil {
 		return `{"ok":false,"status":"failed","errorCode":"internal"}`
 	}
-	if len(raw) > maxResult {
-		// The call has already executed. Keep its receipt so a caller does not
-		// repeat a committed write merely because the model cannot fit its data.
-		trimmed, _ := json.Marshal(envelope{OK: false, Status: e.Status, InvocationID: e.InvocationID,
-			TraceID: e.TraceID, Replayed: e.Replayed, ApprovalID: e.ApprovalID, ErrorCode: "result_too_large"})
-		return string(trimmed)
-	}
 	return string(raw)
+}
+
+// ContextReceipt preserves the execution outcome when a model request cannot
+// fit the payload. Never turn a committed operation into a failed call.
+func ContextReceipt(content string) (string, bool) {
+	var result envelope
+	var payload json.RawMessage
+	result.Data = &payload
+	if json.Unmarshal([]byte(content), &result) != nil || len(payload) == 0 || result.InvocationID == "" ||
+		result.Status != string(contracts.StatusSucceeded) || !result.OK || result.Issue != nil {
+		return "", false
+	}
+	result.Data = nil
+	result.Issue = &contracts.ValidationIssue{Reason: "context_window", Field: "data"}
+	return result.String(), true
 }

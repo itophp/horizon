@@ -24,7 +24,7 @@ func TestHRRoster(t *testing.T) {
 		}}
 	}
 	batch := hrObj{"rows": []any{row(1, "001"), row(2, "OPS-2"), row(3, "OPS-3"), row(4, "OPS-4")}}
-	imported, err := f.callWith(t, f.root, "hr.employee.import", batch, "roster-import", c.OriginHumanUI)
+	imported, err := f.callWith(t, f.root, "hr.employee.import", batch, "roster-import", c.OriginAgent)
 	succeeded(t, imported, err)
 	if len(imported.EventIDs) != 4 {
 		t.Fatalf("expected one event per employee, got %v", imported.EventIDs)
@@ -124,8 +124,10 @@ func TestHRRoster(t *testing.T) {
 				t.Fatal("list permission granted", name)
 			}
 		}
-		if _, err = f.callWith(t, f.root, name, params, "automated-"+name, c.OriginAgent); err == nil {
-			t.Fatal("automated access", name)
+		if name == "hr.employee.list" {
+			f.requireSameRead(t, limited, name, params)
+		} else if _, err = f.callWith(t, limited, name, params, "automated-"+name, c.OriginAgent); c.Code(err) != "forbidden" {
+			t.Fatal("agent acquired ungranted roster action", name, err)
 		}
 	}
 

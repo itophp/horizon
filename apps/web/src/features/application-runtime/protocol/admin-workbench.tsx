@@ -92,6 +92,7 @@ import {
   runtimeRead,
 } from "@/lib/capabilities";
 import { ApiError } from "@/api/client/request";
+import { validationText } from "@/lib/error-text";
 import { RegisteredControl } from "../components";
 import { MarkdownDisplay } from "../markdown";
 import { evaluate, mapInput, referencesPath, type Json } from "../expression";
@@ -122,6 +123,7 @@ import {
   useAIAnalysis,
 } from "./ai-components";
 import { observeAIResult, useAIFormAdoption } from "./ai-feedback";
+import { AgentVersionPicker } from "./ai-agent-version-picker";
 import { AIFormAssistant } from "./ai-form-assistant";
 import { useRuntimeTableColumns } from "./table-columns";
 import { runtimeAIAnalysisSpecSchema } from "@/api/generated/runtime";
@@ -2949,6 +2951,8 @@ function ProtocolRecordForm({
   const visibleFields = command.fields.filter(
     (field) =>
       !field.hidden &&
+      (field.display !== "agentVersion" ||
+        runtimeAllows(session.permissions, "ai.config.read")) &&
       evaluate(field.visibleWhen, {
         record: (record ?? {}) as Record<string, Json>,
         form: form.getValues() as Record<string, Json>,
@@ -3334,6 +3338,26 @@ function ProtocolRecordForm({
                       }}
                     />
                   </div>
+                ) : field.display === "agentVersion" ? (
+                  <fieldset
+                    className="editor-field"
+                    disabled={isFieldDisabled(field)}
+                  >
+                    <AgentVersionPicker
+                      label={t(field.labelKey)}
+                      value={text(controlled.value)}
+                      onChange={(next) => {
+                        controlled.onChange(next);
+                        if (fieldError?.type === "server")
+                          form.clearErrors(field.name);
+                      }}
+                    />
+                    {fieldError && (
+                      <p className="field-error" role="alert">
+                        {validationText(fieldError.message, t)}
+                      </p>
+                    )}
+                  </fieldset>
                 ) : (
                   <FormField
                     label={t(field.labelKey)}

@@ -96,9 +96,7 @@ func TestHRPerformance(t *testing.T) {
 	if history["status"] != "active" || history["cycle"] != "quarterly" || history["totalWeight"] != "100%" || history["indicators"].([]any)[0].(hrObj)["name"] != "Defects" {
 		t.Fatal(history)
 	}
-	if _, err := f.callWith(t, f.root, template+"get", hrObj{"id": active["id"]}, "model", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatal("model read a template", err)
-	}
+	f.requireSameRead(t, f.root, template+"get", hrObj{"id": active["id"]})
 	// Two operators cannot both activate the same saved weights, even
 	// under distinct idempotency keys. Only successful releases emit events.
 	results := make(chan error, 2)

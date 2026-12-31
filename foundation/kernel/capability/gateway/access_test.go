@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	gen "horizon/foundation/gen/identity"
@@ -72,7 +73,7 @@ func TestFieldPoliciesRejectWritesAndProjectNestedOutputWithoutMutation(t *testi
 	}
 }
 
-func TestAgentMemberDiscoveryHonorsPrivateContextSessionAndAssistant(t *testing.T) {
+func TestMemberDiscoverySharesPrivateContextAndChecksSessionAndAssistant(t *testing.T) {
 	var entries []registry.Entry
 	var refs []string
 	for _, tag := range []string{contracts.TagPrivateContext, contracts.TagSessionRequired, contracts.TagAssistantRequired} {
@@ -97,7 +98,7 @@ func TestAgentMemberDiscoveryHonorsPrivateContextSessionAndAssistant(t *testing.
 	for _, tc := range []struct {
 		session, assistant bool
 		want               int
-	}{{false, false, 0}, {true, false, 1}, {false, true, 1}, {true, true, 2}} {
+	}{{false, false, 1}, {true, false, 2}, {false, true, 2}, {true, true, 3}} {
 		var grants []*gen.PermissionGrant
 		if tc.assistant {
 			grants = []*gen.PermissionGrant{{Permission: "assistant:use", Effect: "allow", Scope: "ALL"}}
@@ -111,14 +112,18 @@ func TestAgentMemberDiscoveryHonorsPrivateContextSessionAndAssistant(t *testing.
 		}
 		ctx := identity.WithPrincipal(t.Context(), p)
 		for _, discover := range []func(context.Context) ([]contracts.Definition, error){
+			g.Definitions, func(ctx context.Context) ([]contracts.Definition, error) { return g.DefinitionsFor(ctx, refs) },
 			g.AgentDefinitions, func(ctx context.Context) ([]contracts.Definition, error) { return g.AgentDefinitionsFor(ctx, refs) },
 		} {
 			items, err := discover(ctx)
 			if err != nil || len(items) != tc.want {
 				t.Fatalf("agent discovery %+v got %d, %v", tc, len(items), err)
 			}
+			if len(items) == 0 || !slices.ContainsFunc(items, func(d contracts.Definition) bool { return d.Key() == refs[0] }) {
+				t.Fatal("PrivateContext removed a business action")
+			}
 			for _, item := range items {
-				if item.Key() == refs[0] || (item.Key() == refs[1] && !tc.session) || (item.Key() == refs[2] && !tc.assistant) {
+				if (item.Key() == refs[1] && !tc.session) || (item.Key() == refs[2] && !tc.assistant) {
 					t.Fatalf("agent discovery %+v exposed %s", tc, item.Key())
 				}
 			}

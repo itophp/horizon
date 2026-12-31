@@ -41,7 +41,7 @@ func (s *Service) resourceEntries() []registry.Entry {
 		"authorization_resource_state", "access:manage", []string{"identity.resource.status.changed"},
 		contracts.Object(map[string]*contracts.Schema{
 			"resource": code, "enabled": {Type: "boolean"}, "reason": contracts.Str(5, 500),
-			"password": contracts.Str(1, 128), "factor": contracts.Str(6, 32),
+			"password": contracts.Str(1, 128), "factor": contracts.ConfidentialField(contracts.Str(6, 32)),
 		}, "resource", "enabled", "reason", "password"), "resource", "enabled")
 	change.Output = contracts.Object(map[string]*contracts.Schema{"resource": code, "enabled": {Type: "boolean"}}, "resource", "enabled")
 	for _, definition := range []*contracts.Definition{&list, &change} {

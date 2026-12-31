@@ -62,7 +62,7 @@ func New(pool *pgxpool.Pool) *Module { return &Module{Pool: pool} }
 
 // Entries registers every automation capability exactly once.
 func (m *Module) Entries() []registry.Entry {
-	return []registry.Entry{
+	entries := []registry.Entry{
 		{Definition: m.createDefinition(), Handler: contracts.Handler{ExecuteTx: m.create}},
 		{Definition: serviceScheduleDefinition(), Handler: contracts.Handler{ExecuteTx: m.createServiceSchedule}},
 		{Definition: m.updateDefinition(), Handler: contracts.Handler{ExecuteTx: m.update}},
@@ -75,6 +75,19 @@ func (m *Module) Entries() []registry.Entry {
 		{Definition: m.runListDefinition(), Handler: contracts.Handler{Execute: m.runList}},
 		{Definition: m.runGetDefinition(), Handler: contracts.Handler{Execute: m.runGet}},
 	}
+	for i := range entries {
+		d := &entries[i].Definition
+		// Deleting a task still publishes the lifecycle event, but there
+		// is no live task for an event-triggered read.
+		switch d.Name {
+		case "automation.task.get", "automation.task.create", "automation.task.createService",
+			"automation.task.update", "automation.task.enable", "automation.task.disable",
+			"automation.run.get", "automation.run.now":
+			d.ObjectKey = d.Entity
+			d.ObjectEvents = d.SuccessEvents
+		}
+	}
+	return entries
 }
 
 func (m *Module) createDefinition() contracts.Definition {
@@ -402,10 +415,8 @@ func (m *Module) createTask(ctx context.Context, tx pgx.Tx, in contracts.Input, 
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	meta, _ := gateway.CurrentInvocation(ctx)
-	if meta.Origin == contracts.OriginAgent && strings.HasPrefix(meta.CorrelationID, "automation:") {
-		// An automation-launched agent may not create more automations; that is
-		// how an unattended chain would otherwise grow without a human in it.
+	if ctx.Value(scheduledTaskKey{}) == true {
+		// A scheduled run may not recursively schedule additional tasks.
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	name, instruction := text(in, "name"), text(in, "description")

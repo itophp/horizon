@@ -33,7 +33,7 @@ func teamTreeSchema() *contracts.Schema {
 func (m *TaskModule) teamEntries() []registry.Entry {
 	base := func(name, title, description string) contracts.Definition {
 		return contracts.Definition{Name: name, Version: taskVersion, Title: title, Description: description, Domain: "ai", Entity: branchEntity, Authorization: contracts.AuthorizationAuthenticated,
-			Layer: contracts.LayerAtomic, Executor: "go:" + name, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
+			Layer: contracts.LayerAtomic, Executor: "go:" + name, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent},
 			Tags:     []string{contracts.TagSessionRequired, contracts.OrganizationScopedTag, contracts.TagAssistantRequired},
 			Approval: contracts.ApprovalAuto}
 	}
@@ -41,7 +41,7 @@ func (m *TaskModule) teamEntries() []registry.Entry {
 	get.Risk, get.ReadOnly, get.TransientResult = contracts.RiskLow, true, true
 	get.Input = contracts.Object(map[string]*contracts.Schema{"runId": taskID()}, "runId")
 	get.Output = teamTreeSchema()
-	cancel := base("ai.team.cancel", "Stop a specialist task", "Stop a running specialist before it submits an action for approval.")
+	cancel := base("ai.team.cancel", "Stop a specialist task", "Stop a running specialist before it starts a write.")
 	cancel.Risk, cancel.Effect = contracts.RiskMedium, contracts.EffectIrreversible
 	cancel.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+account+key"}
 	cancel.Input = contracts.Object(map[string]*contracts.Schema{"runId": taskID(), "id": taskID()}, "runId", "id")
@@ -58,7 +58,7 @@ func (m *TaskModule) getTeam(ctx context.Context, in contracts.Input) (contracts
 	if err := contracts.Bind(in, &req); err != nil {
 		return contracts.Output{}, err
 	}
-	p, err := teamOwner(ctx)
+	p, err := interactiveTaskOwner(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -155,7 +155,7 @@ func (m *TaskModule) getTeam(ctx context.Context, in contracts.Input) (contracts
 }
 
 func (m *TaskModule) stopBranch(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	p, err := teamOwner(ctx)
+	p, err := interactiveTaskOwner(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}

@@ -71,6 +71,13 @@ export function registerDeferredComponents(registry: ComponentRegistry) {
       (await import("@/features/ai/usage/dashboard")).AIUsageDashboard,
   );
   register(
+    "digital-employee-workspace",
+    "1.0",
+    async () =>
+      (await import("@/features/digitalemployees/workspace"))
+        .DigitalEmployeeWorkspace,
+  );
+  register(
     "ai-agent-settings",
     "1.0",
     async () => (await import("./ai-agent-settings")).AIAgentSettings,

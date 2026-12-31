@@ -51,6 +51,7 @@ func deviceSessionRevocationDefinition() contracts.Definition {
 		"Reauthenticate and revoke a browser session belonging to the current login account.",
 		"session", "", []string{"identity.session.revoked"},
 		contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36), "proof": contracts.Str(64, 64)}, "id", "proof"), "id")
+	definition.CredentialProof = &contracts.CredentialProof{Capability: "identity.session.reauthenticate", Version: identityVersion, Fields: map[string]string{"id": "id"}}
 	definition.Authorization = contracts.AuthorizationAuthenticated
 	definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
 	allowTaskHandoff(&definition)

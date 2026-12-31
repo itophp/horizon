@@ -45,13 +45,23 @@ func New(pool *pgxpool.Pool) *Module { return &Module{pool: pool} }
 
 // Entries is the capability catalog contributed by the module.
 func (m *Module) Entries() []registry.Entry {
-	return append([]registry.Entry{
+	entries := append([]registry.Entry{
 		{Definition: listDefinition(), Handler: contracts.Handler{Execute: m.list}},
 		{Definition: createDefinition(), Handler: contracts.Handler{ExecuteTx: m.create}},
 		{Definition: archiveDefinition(), Handler: contracts.Handler{ExecuteTx: m.archive}},
 		{Definition: getDefinition(), Handler: contracts.Handler{Execute: m.get}},
 		{Definition: assessmentDefinition(), Handler: contracts.Handler{Execute: m.assess}},
 	}, m.orderEntries()...)
+	for i := range entries {
+		d := &entries[i].Definition
+		switch d.Name {
+		case "example.record.get", "example.record.assess", "example.record.create", "example.record.archive",
+			"example.order.get", "example.order.create", "example.order.update", "example.order.batchUpdate":
+			d.ObjectKey = d.Entity
+			d.ObjectEvents = d.SuccessEvents
+		}
+	}
+	return entries
 }
 
 func text(min, max int) *contracts.Schema {

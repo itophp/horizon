@@ -142,7 +142,7 @@ func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry
 	}
 	if err == nil {
 		stored := storedResult{ExecutionBinding: &request.executionBinding, Data: output.Data, Summary: output.Summary, EventIDs: eventIDs}
-		if entry.Definition.TransientResult {
+		if entry.Definition.TransientResult || entry.Definition.Output.HasConfidentialFields() {
 			stored.Data = nil
 		}
 		if p.IsAnonymous() {
@@ -203,7 +203,7 @@ func (g *Gateway) execute(ctx context.Context, tx pgx.Tx, p *identity.Principal,
 	var authorization identity.AuthorizationDecision
 	request.authorization = &authorization
 	ctx = audit.WithCorrelation(ctx, traceID)
-	ctx = withInvocation(ctx, InvocationContext{ExecutionBinding: binding, Runtime: request.Runtime, CausationID: request.CausationID, Capability: entry.Definition.Name, Version: entry.Definition.Version, InvocationID: invocationID, CorrelationID: traceID, Depth: request.TriggerDepth, IdempotencyKey: request.IdempotencyKey, Origin: request.Origin, InTransaction: transactional})
+	ctx = withInvocation(ctx, InvocationContext{ExecutionBinding: binding, Runtime: request.Runtime, CausationID: request.CausationID, Capability: entry.Definition.Name, Version: entry.Definition.Version, InvocationID: invocationID, CorrelationID: traceID, Depth: request.TriggerDepth, IdempotencyKey: request.IdempotencyKey, Origin: request.Origin, authorizationOrigin: request.authorizationOrigin, InTransaction: transactional})
 	if transactional {
 		var err error
 		if p.MachineCredentialID() != "" {
@@ -278,7 +278,8 @@ func appendEvents(ctx context.Context, q *dbgen.Queries, definition contracts.De
 		if !declared(definition.SuccessEvents, event.Type) {
 			return nil, contracts.Invalid("eventUndeclared", "", "")
 		}
-		if event.AggregateType == "" || event.AggregateID == "" {
+		if event.AggregateType == "" || event.AggregateID == "" ||
+			(declared(definition.ObjectEvents, event.Type) && event.AggregateType != definition.Entity) {
 			return nil, contracts.Invalid("eventAggregate", "", "")
 		}
 		pending := outbox.NewEvent(tenant, event.Type, event.AggregateType, event.AggregateID, event.Payload, meta)

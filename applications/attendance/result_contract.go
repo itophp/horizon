@@ -48,7 +48,7 @@ func (p Plugin) resultEntries() []registry.Entry {
 	day["issue"] = c.Enum("not_due", "pending", "exempt", "clear", "no_card", "missing_in", "missing_out", "review", "late", "early")
 	day["remind"] = c.Bool()
 	report := resultFields("id", "employeeNo", "displayName", "department", "payType", "days", "target", "saturdays", "hours", "normal", "extra", "leave", "personal", "offset", "net", "remaining", "billable", "fullAttendance", "confirmation", "basis", "difference", "month", "ruleName", "balances")
-	summary := required(fields{"month": month, "latestMonth": month, "items": c.ConfidentialField(many(required(report)))})
+	summary := required(fields{"month": month, "latestMonth": month, "items": c.BusinessField(many(required(report)))})
 	feedback := resultFields("id", "employeeNo", "displayName", "date", "reason", "reply")
 	feedback["revision"] = number()
 	for _, own := range []bool{true, false} {
@@ -66,7 +66,7 @@ func (p Plugin) resultEntries() []registry.Entry {
 			related(periodEntity, entry("attendance.report."+action, "Read computed monthly attendance results", settle, c.Object(fields{"month": month}), summary, c.Handler{Execute: p.resultMonth(own)}), confirmationEntity, policyEntity, punchEntity, holidayEntity, shorteningEntity),
 			related(feedbackEntity, entry("attendance.feedback."+action, "Read employee feedback on dated results", review, listInput(!own), paged(feedback), c.Handler{Execute: p.resultFeedback(own)})))
 	}
-	reason := c.ConfidentialField(c.Str(1, 1000))
+	reason := c.BusinessField(c.Str(1, 1000))
 	out = append(out,
 		related(confirmationEntity, entry("attendance.report.confirm", "Confirm my exact monthly result", "", required(fields{"month": month, "basis": basis}), ack, c.Handler{ExecuteTx: p.confirmResult}, confirmedEvent), periodEntity),
 		related(feedbackEntity, entry("attendance.feedback.create", "Question a day in my monthly result", "", required(fields{"date": dateSchema(), "basis": basis, "reason": reason}), ack, c.Handler{ExecuteTx: p.createFeedback}, feedbackEvent), periodEntity),
@@ -105,7 +105,7 @@ func (p Plugin) policyEntries() []registry.Entry {
 	row := required(data)
 	ack := required(fields{"id": number()})
 	return append(out,
-		related(policyEntity, entry("attendance.policy.list", "List effective attendance policies", "manage", c.Object(nil), required(fields{"items": c.ConfidentialField(many(row))}), c.Handler{Execute: p.listPolicies})),
+		related(policyEntity, entry("attendance.policy.list", "List effective attendance policies", "manage", c.Object(nil), required(fields{"items": c.BusinessField(many(row))}), c.Handler{Execute: p.listPolicies})),
 		related(policyEntity, entry("attendance.policy.save", "Publish an effective attendance policy", "manage", input, ack, c.Handler{ExecuteTx: p.writePolicy(false)}, policyPublished)),
 		related(policyEntity, entry("attendance.policy.disable", "End the effective use of a policy", "manage", required(fields{"id": c.Str(1, 20), "effectiveDate": dateSchema()}), ack, c.Handler{ExecuteTx: p.writePolicy(true)}, policyDisabled)))
 }

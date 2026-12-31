@@ -71,7 +71,7 @@ func runActor(ctx context.Context) (*identity.Principal, *runSessions, error) {
 
 func (s *Service) directory(ctx context.Context, _ contracts.Input) (contracts.Output, error) {
 	p, err := actor(ctx)
-	if err != nil || !p.CanPermanent(directoryName) {
+	if err != nil || !p.Can(directoryName) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	rows, err := s.Q.MCPOutboundAvailable(ctx, dbgen.MCPOutboundAvailableParams{TenantID: tenant(p), AccountID: governance.Int(p.Account.ID)})
@@ -96,7 +96,7 @@ func (s *Service) directory(ctx context.Context, _ contracts.Input) (contracts.O
 
 func (s *Service) invoke(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 	p, run, err := runActor(ctx)
-	if err != nil || !p.CanPermanent(invokeName) {
+	if err != nil || !p.Can(invokeName) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	var input struct {
@@ -242,7 +242,7 @@ func (t *agentTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Opti
 // owned by the Agent run, including cancellation and provider errors.
 func AgentTools(ctx context.Context, g *gateway.Gateway, task gateway.TaskReference, traceID string) ([]tool.BaseTool, func(), error) {
 	p, err := actor(ctx)
-	if err != nil || !p.CanPermanent(directoryName) || !p.CanPermanent(invokeName) {
+	if err != nil || !p.Can(directoryName) || !p.Can(invokeName) {
 		return nil, func() {}, nil
 	}
 	runCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)

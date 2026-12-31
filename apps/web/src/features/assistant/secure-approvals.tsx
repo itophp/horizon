@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  aiRunDetail,
-  capabilityApprovals,
-  capabilityDecide,
-} from "@/api/generated/baseline";
+import { aiRunDetail, capabilityApprovals } from "@/api/generated/baseline";
 import { ApiError } from "@/api/client/request";
 import { ErrorBanner } from "@/components/shared/feedback";
 import { ApprovalCard, useAiKey } from "@/features/ai/shared";
@@ -12,9 +8,9 @@ import type { AIRun } from "@/api/generated/models";
 import {
   ApprovalResultMessage,
   ApprovalResultMessages,
-  useRecordApprovalResult,
   type ApprovalResultReference,
 } from "@/features/ai/approval-results";
+import { useApprovalDecision } from "@/features/ai/secure-delivery";
 
 export function AssistantApprovals({
   ids,
@@ -47,7 +43,7 @@ export function AssistantApprovals({
     staleTime: Infinity,
   });
   const parent = run ?? detail.data;
-  const record = useRecordApprovalResult();
+  const { decideApproval, delivery } = useApprovalDecision();
   const [deciding, setDeciding] = useState<number>();
   const [error, setError] = useState<unknown>(null);
   const [received, setReceived] = useState<ApprovalResultReference[]>([]);
@@ -72,6 +68,7 @@ export function AssistantApprovals({
 
   return (
     <div className="grid gap-3" ref={region}>
+      {delivery}
       {lookupError && (
         <ErrorBanner error={lookupError} onRetry={() => void refetch()} />
       )}
@@ -112,14 +109,8 @@ export function AssistantApprovals({
             setDeciding(card.id);
             setError(null);
             try {
-              const result = await capabilityDecide(card.id, {
-                approve,
-                note,
-                secureInput,
-              });
-              if (result.status !== 200)
-                throw new ApiError("unavailable", result.status);
-              await record(card, result.data);
+              if (!(await decideApproval(card, approve, note, secureInput)))
+                return;
               setReceived((current) => [...current, card]);
               await queryClient.invalidateQueries({ queryKey });
             } catch (caught) {

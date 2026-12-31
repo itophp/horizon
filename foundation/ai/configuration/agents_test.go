@@ -3,10 +3,12 @@ package configuration
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -29,18 +31,25 @@ func TestAgentToolCatalogReturnsEveryEligibleCapabilityWithPermissionGroups(t *t
 		}
 		return registry.Entry{}, false
 	}
-	result, err := searchAgentTools(t.Context(), contracts.Input{"toolSearch": map[string]any{}}, lookup,
-		func(context.Context, []string) ([]contracts.Definition, error) { return definitions, nil },
-		&identity.Service{})
-	if err != nil {
-		t.Fatal(err)
+	search := func(ctx context.Context) []map[string]any {
+		t.Helper()
+		result, err := searchAgentTools(ctx, contracts.Input{"toolSearch": map[string]any{"keyword": "usage"}}, lookup,
+			func(context.Context, []string) ([]contracts.Definition, error) { return definitions, nil },
+			&identity.Service{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Data.(map[string]any)["agentToolOptions"].([]map[string]any)
 	}
-	options := result.Data.(map[string]any)["agentToolOptions"].([]map[string]any)
-	if len(options) != 35 || options[0]["name"] != "ai.usage.read1" {
-		t.Fatalf("catalog dropped eligible capabilities or returned a write: %+v", options)
+	options := search(t.Context())
+	if len(options) != len(definitions) || options[0]["name"] != "ai.usage.read0" || options[0]["write"] != true {
+		t.Fatalf("catalog dropped eligible capabilities: %+v", options)
 	}
-	if options[0]["application"] != "ai" || options[0]["module"] != "usage" || options[0]["write"] != false {
+	if options[0]["application"] != "ai" || options[0]["module"] != "usage" || options[1]["write"] != false {
 		t.Fatalf("unexpected permission group: %+v", options[0])
+	}
+	if scoped := search(gateway.WithRemoteTargets(t.Context(), []string{definitions[35].Key()})); len(scoped) != 1 || scoped[0]["name"] != definitions[35].Name {
+		t.Fatalf("scoped credential read other options: %+v", scoped)
 	}
 }
 
@@ -69,38 +78,63 @@ func TestAgentCatalogAcceptsLargerExplicitToolSelection(t *testing.T) {
 	}
 }
 
-func TestWorkbenchWriteRequiresCapabilityOptInAndConfirmation(t *testing.T) {
+func TestPublishedAgentsShareTheGatewayCatalogAndKeepCredentialBoundaries(t *testing.T) {
 	write := contracts.Definition{
 		Name: "fixture.record.create", Version: "1.0.0", Layer: contracts.LayerAtomic,
-		Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm,
-		Idempotency: contracts.Idempotency{Required: true}, Tags: []string{contracts.TagWorkbenchWrite},
+		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
+		Idempotency: contracts.Idempotency{Required: true},
 	}
-	if ManagedToolAllowed(write) || !WorkbenchToolAllowed(write) {
-		t.Fatal("the write should be eligible for workbench runs only")
-	}
+	password := contracts.Object(map[string]*contracts.Schema{"password": contracts.Str(12, 128)}, "password")
 	for _, change := range []func(*contracts.Definition){
-		func(d *contracts.Definition) { d.Tags = nil },
+		func(d *contracts.Definition) { d.Layer = contracts.LayerOrchestration },
+		func(d *contracts.Definition) { d.Risk, d.Approval = contracts.RiskHigh, contracts.ApprovalConfirm },
+		func(d *contracts.Definition) { d.Risk, d.Approval = contracts.RiskCritical, contracts.ApprovalFourEyes },
+		func(d *contracts.Definition) { d.Output = contracts.BusinessField(contracts.Text()) },
+		func(d *contracts.Definition) { d.Input = contracts.Object(password.Properties) },
 		func(d *contracts.Definition) {
-			d.Tags = []string{contracts.TagWorkbenchWrite, contracts.TagRemoteMCPRequired}
+			d.Input, d.Output, d.Risk = password, contracts.Object(nil), contracts.RiskHigh
 		},
-		func(d *contracts.Definition) { d.Approval = contracts.ApprovalAuto },
-		func(d *contracts.Definition) { d.Risk = contracts.RiskCritical },
-		func(d *contracts.Definition) { d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI} },
+		func(d *contracts.Definition) { d.Input, d.SecureInputFields = password, []string{"password"} },
+		func(d *contracts.Definition) { d.Input = password },
+		func(d *contracts.Definition) { d.Output = password },
+		func(d *contracts.Definition) { d.Input, d.Output, d.TransientResult = password, password, true },
 		func(d *contracts.Definition) {
-			d.Input = contracts.Object(map[string]*contracts.Schema{"password": contracts.Str(12, 128)}, "password")
+			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
 		},
 	} {
 		candidate := write
 		change(&candidate)
-		if WorkbenchToolAllowed(candidate) {
-			t.Errorf("ineligible write entered the workbench catalog: %+v", candidate)
+		if !registry.Publishable(candidate) || !ManagedToolAllowed(candidate) || !WorkbenchToolAllowed(candidate) {
+			t.Errorf("eligible action unavailable: %+v", candidate)
+		}
+	}
+	for _, origin := range []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent} {
+		candidate := write
+		candidate.AllowedOrigins = []contracts.Origin{origin}
+		if !slices.Contains(candidate.Problems(), "business actions must share human and Agent origins") {
+			t.Fatalf("one-sided business contract was not rejected: %v", origin)
+		}
+	}
+	for _, change := range []func(*contracts.Definition){
+		func(d *contracts.Definition) { d.Tags = []string{"internal-only"} },
+		func(d *contracts.Definition) { d.Approval = contracts.ApprovalForbidden },
+		func(d *contracts.Definition) { d.Tags = []string{contracts.TagRemoteMCPRequired} },
+		func(d *contracts.Definition) {
+			d.Tags = []string{contracts.TagInteractionProtocol}
+			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+		},
+	} {
+		candidate := write
+		change(&candidate)
+		if registry.Publishable(candidate) || ManagedToolAllowed(candidate) || WorkbenchToolAllowed(candidate) {
+			t.Errorf("ineligible action entered the published catalog: %+v", candidate)
 		}
 	}
 }
 
 func TestAgentInstructionAcceptsLongTextAndRemainsRequired(t *testing.T) {
 	var publish, read *contracts.Schema
-	for _, entry := range Entries(nil, nil, nil) {
+	for _, entry := range Entries(nil, nil, nil, nil) {
 		switch entry.Definition.Name {
 		case "ai.config.agent.publish":
 			publish = entry.Definition.Input
@@ -174,7 +208,7 @@ func TestAgentCatalogPublishesAndBindsExactVersions(t *testing.T) {
 		return registry.Entry{Definition: contracts.Definition{
 			Name: name, Version: version, Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
 			ReadOnly: name == "fixture.record.read",
-		}}, true
+		}}, version == "1.0.0"
 	}
 	draft := Agent{ID: "analysis", Instruction: "First instructions", Tools: []string{tool}, MaxIterations: 4}
 	if err := catalog.publish(draft, governance.AIConfiguration{}, lookup); err != nil {
@@ -194,10 +228,14 @@ func TestAgentCatalogPublishesAndBindsExactVersions(t *testing.T) {
 		t.Fatalf("unpublished version: %v", err)
 	}
 	draft.Tools = []string{"fixture.record.write@1.0.0"}
-	if err := catalog.publish(draft, governance.AIConfiguration{}, lookup); contracts.Code(err) != "invalid" {
-		t.Fatalf("write capability was accepted: %v", err)
+	if err := catalog.publish(draft, governance.AIConfiguration{}, lookup); err != nil || catalog.Bindings[slot] != "analysis@1" {
+		t.Fatalf("publishing a write changed the bound version: %+v %v", catalog, err)
 	}
-	if err := catalog.bind(slot, ""); err != nil || catalog.Bindings[slot] != "" || len(catalog.Agents) != 2 {
+	draft.Tools = []string{"fixture.record.write@2.0.0"}
+	if err := catalog.publish(draft, governance.AIConfiguration{}, lookup); contracts.Code(err) != "invalid" {
+		t.Fatalf("unavailable write version was accepted: %v", err)
+	}
+	if err := catalog.bind(slot, ""); err != nil || catalog.Bindings[slot] != "" || len(catalog.Agents) != 3 {
 		t.Fatalf("clear binding removed a published version: %+v %v", catalog, err)
 	}
 }

@@ -88,3 +88,79 @@ it("can retry a record read and distinguishes an empty reply from an unreadable 
   expect(screen.getByText("未记录 AI 回复。")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("separates proposed tools from receipts and shows recorded failures even for partial exchanges", async () => {
+  await changeLanguage("zh-CN", false);
+  const trace = {
+    request: [],
+    response: [
+      {
+        role: "assistant",
+        toolCalls: [{ name: "lookup", arguments: "proposed input" }],
+      },
+    ],
+    partial: false,
+  };
+  const available = { ...row, traceStatus: "available" } as const;
+  const view = render(sheet({ ...available, trace }));
+  expect(await screen.findByText("模型请求使用工具 lookup")).toBeVisible();
+  expect(screen.getByText("本次请求未采集能力调用记录。")).toBeVisible();
+  expect(screen.queryByText("本次请求未调用能力。")).toBeNull();
+  view.rerender(
+    sheet({ ...available, trace: { ...trace, capabilityCalls: [] } }),
+  );
+  expect(screen.getByText("本次请求未调用能力。")).toBeVisible();
+  view.rerender(
+    sheet({
+      ...available,
+      trace: { ...trace, partial: true, capabilityCalls: [] },
+    }),
+  );
+  expect(
+    screen.getByText("记录不完整，无法确认是否调用了能力。"),
+  ).toBeVisible();
+  expect(screen.queryByText("本次请求未调用能力。")).toBeNull();
+  view.rerender(
+    sheet({
+      ...available,
+      trace: {
+        ...trace,
+        partial: true,
+        capabilityCalls: [
+          {
+            capability: "item.read",
+            version: "1.0.0",
+            status: "failed",
+            durationMs: 0,
+            input: '{"name":"<img src=x>"}',
+            output: "",
+            errorCode: "forbidden",
+            invocationId: "receipt-1",
+            toolCallId: "proposal-1",
+          },
+          {
+            capability: "item.list",
+            version: "2",
+            status: "succeeded",
+            durationMs: 25,
+            input: '{"omitted":"input_too_large"}',
+            output: '{"omitted":"result_too_large"}',
+          },
+        ],
+      },
+    }),
+  );
+  expect(screen.getByText("item.read@1.0.0")).toBeVisible();
+  expect(screen.getByText("item.list@2")).toBeVisible();
+  expect(screen.getByText("输入参数超过记录上限，未保存内容。")).toBeVisible();
+  expect(screen.getByText("返回结果超过记录上限，未保存内容。")).toBeVisible();
+  expect(screen.getByText("错误码 forbidden")).toBeVisible();
+  expect(screen.getByText("0 毫秒")).toBeVisible();
+  expect(screen.getByText("失败")).toBeVisible();
+  expect(screen.getByText("receipt-1")).toBeVisible();
+  expect(screen.getByText("proposal-1")).toBeVisible();
+  expect(screen.getByText('{"name":"<img src=x>"}')).toBeVisible();
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(screen.getByText("暂无可显示的内容。")).toBeVisible();
+  expect(screen.queryByText("proposed input")).toBeNull();
+});

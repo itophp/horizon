@@ -151,7 +151,7 @@ func (s *Service) continueTask(ctx context.Context, id int64, attempt int32) (*R
 	}
 	block := s.contextOf(ctx, p, aicontext.Page{}, nil)
 	if profile != nil {
-		block, err = s.managedContext(ctx, block, *profile, contracts.OriginHumanUI)
+		block, err = s.managedContext(ctx, block, *profile, false)
 		if err != nil {
 			return nil, err
 		}
@@ -230,6 +230,12 @@ func approvalContinuationMessage(question string, invocations []audit.Invocation
 		if index >= 0 {
 			definition := definitions[index]
 			result.Capability = definition.Name
+			// A secure delivery belongs to the original browser. Do not
+			// reconstruct its contents or echo the exchange on continuation.
+			if definition.Output.HasConfidentialFields() {
+				outcomes = append(outcomes, result)
+				continue
+			}
 			var input contracts.Input
 			if json.Unmarshal(invocation.Input, &input) == nil {
 				if arguments, err := json.Marshal(definition.Redact(input)); err == nil && len(arguments) > 2 && len(arguments) <= 1024 {
@@ -237,7 +243,7 @@ func approvalContinuationMessage(question string, invocations []audit.Invocation
 				}
 			}
 			output := definition.Output
-			if output != nil && !output.Confidential {
+			if output != nil && !output.Confidential && !output.BusinessData {
 				var public struct {
 					Data struct {
 						ID     int64
@@ -245,10 +251,10 @@ func approvalContinuationMessage(question string, invocations []audit.Invocation
 					}
 				}
 				if json.Unmarshal(invocation.Result, &public) == nil {
-					if status := output.Properties["status"]; status != nil && !status.Confidential && slices.Contains(status.Enum, public.Data.Status) {
+					if status := output.Properties["status"]; status != nil && !status.HasSensitiveFields() && slices.Contains(status.Enum, public.Data.Status) {
 						result.OperationStatus = public.Data.Status
 					}
-					if id := output.Properties["id"]; id != nil && !id.Confidential && id.Type == "integer" && public.Data.ID > 0 {
+					if id := output.Properties["id"]; id != nil && !id.HasSensitiveFields() && id.Type == "integer" && public.Data.ID > 0 {
 						result.RecordID = public.Data.ID
 					}
 				}

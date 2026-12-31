@@ -24,5 +24,5 @@ description: "新增或改变 Horizon 业务功能，分析跨入口故障、业
 ## 实现与验证
 
 - 业务实现、实体、能力和 Runtime 贡献归所属模块。按真实依赖修改契约源、生成物和消费者。设置、字典、文件和通知复用[共享服务](../baseline-shared-capabilities/SKILL.md)。只在明确涉及记忆来源、检索或治理时进入 [Memory](../baseline-memory-integration/SKILL.md)。
-- 入口共用授权和数据范围。涉及接口、MCP、Agent、敏感字段或批量访问时核对[安全边界](../baseline-security/SKILL.md)。实际暴露与可调用性分别测试。
+- 按[人与 AI 同权](../../../AGENTS.md#人与-ai-同权)逐个对照业务动作。用同一身份复用同一能力、权限和数据范围，保留原有业务审批。涉及接口、MCP、Agent、敏感字段或批量访问时核对[安全边界](../baseline-security/SKILL.md)。AI 额外限制逐项说明理由和影响，请用户逐项确认。历史清单不构成豁免。
 - 按[验收流程](../baseline-quality-gates/SKILL.md)记录验证环境、版本、已覆盖行为、失败及缺口。代码、配置、发布和实际生效分别报告。

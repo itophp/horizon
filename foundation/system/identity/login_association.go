@@ -30,13 +30,13 @@ func (s *Service) loginAssociationEntries() []registry.Entry {
 		loginAssociationEntity, "", []string{"identity.loginAssociation.linked"},
 		contracts.Object(map[string]*contracts.Schema{
 			"username": contracts.Str(3, 80), "realm": contracts.Str(1, 63),
-			"password": contracts.Str(1, 128), "factor": contracts.Str(6, 32),
-			"secondaryPassword": contracts.Str(1, 128), "secondaryFactor": contracts.Str(6, 32),
+			"password": contracts.Str(1, 128), "factor": contracts.ConfidentialField(contracts.Str(6, 32)),
+			"secondaryPassword": contracts.Str(1, 128), "secondaryFactor": contracts.ConfidentialField(contracts.Str(6, 32)),
 		}, "username", "password", "secondaryPassword"))
 	unlink := identityWrite("identity.loginAssociation.unlink", "Detach an associated login",
 		"Restore the original principal of an associated login with no workspace accounts.",
 		loginAssociationEntity, "", []string{"identity.loginAssociation.unlinked"},
-		contracts.Object(map[string]*contracts.Schema{"id": id, "password": contracts.Str(1, 128), "factor": contracts.Str(6, 32)}, "id", "password"), "id")
+		contracts.Object(map[string]*contracts.Schema{"id": id, "password": contracts.Str(1, 128), "factor": contracts.ConfidentialField(contracts.Str(6, 32))}, "id", "password"), "id")
 	for _, action := range []*contracts.Definition{&link, &unlink} {
 		action.Entities = []string{loginAssociationEntity, "login_account", "login_session"}
 		action.Output = contracts.Object(map[string]*contracts.Schema{"id": id}, "id")

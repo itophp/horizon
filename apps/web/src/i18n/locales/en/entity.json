@@ -158,6 +158,44 @@
   "approval_inbox": {
     "label": "Approval callback inbox"
   },
+  "digital_employee_post": {
+    "label": "Digital employee role"
+  },
+  "digital_employee_run": {
+    "label": "Digital employee execution"
+  },
+  "digital_employee_draft": {
+    "label": "Digital employee trial draft"
+  },
+  "digital_employee": {
+    "label": "Digital employee"
+  },
+  "digital_employee_duty": {
+    "label": "Digital employee duty version"
+  },
+  "digital_employee_item": {
+    "label": "Digital employee work item"
+  },
+  "digital_employee_record": {
+    "label": "Digital employee activity"
+  },
+  "digital_employee_approval": {
+    "label": "Digital employee automation approval"
+  },
+  "digital_employee_receipt": {
+    "label": "Digital employee trial receipt"
+  },
+  "digital_employee_task": {
+    "label": "Digital employee task",
+    "states": {
+      "open": "Pending",
+      "held": "Taken over",
+      "waiting": "Awaiting follow-up",
+      "done": "Completed",
+      "declined": "Returned",
+      "superseded": "Superseded"
+    }
+  },
   "ai_agent_branch": {
     "label": "Specialist task",
     "states": {

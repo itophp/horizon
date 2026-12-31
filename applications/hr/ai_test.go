@@ -124,17 +124,17 @@ func TestResumeSuggestionsCannotCreateBusinessFactsOrInventFields(t *testing.T) 
 	}
 }
 
-func TestRecognizeResumeIsPrivateAndTransient(t *testing.T) {
+func TestRecognizeResumeSharesAuthorityAndKeepsTransientData(t *testing.T) {
 	for _, e := range (Plugin{}).Entries() {
 		d := e.Definition
 		if d.Name != recognizeName {
 			continue
 		}
-		if d.Authority() != recognizeName || !d.ReadOnly || !d.TransientResult || !slices.Equal(d.AllowedOrigins, []c.Origin{c.OriginHumanUI}) || !slices.Contains(d.Tags, c.TagPrivateContext) {
-			t.Fatal("recognition must require the HR action and stay inside the private human UI")
+		if d.Authority() != recognizeName || !d.ReadOnly || !d.TransientResult || !d.AllowsOrigin(c.OriginHumanUI) || !d.AllowsOrigin(c.OriginAgent) || slices.Contains(d.Tags, c.TagPrivateContext) {
+			t.Fatal("recognition must require the same HR action and transient results")
 		}
-		if !d.Input.Properties["name"].Confidential || !d.Input.Properties["content"].Confidential || !d.Output.Properties["items"].Confidential || !d.Output.Properties["contacts"].Confidential {
-			t.Fatal("resume content, file name and results must be confidential")
+		if !d.Input.Properties["name"].BusinessData || !d.Input.Properties["content"].BusinessData || !d.Output.Properties["items"].BusinessData || !d.Output.Properties["contacts"].BusinessData {
+			t.Fatal("resume fields must retain business data protection")
 		}
 		input := c.Input{"name": "sample.docx", "content": "abc"}
 		if err := d.Input.Validate(input); err != nil {
@@ -270,14 +270,15 @@ func TestResumePDFValidatesPagesAndEvidence(t *testing.T) {
 	}
 }
 
-func TestResumePagePreviewsAreConfidential(t *testing.T) {
+func TestResumePagePreviewsAreProtectedBusinessData(t *testing.T) {
 	for _, entry := range (Plugin{}).Entries() {
 		d := entry.Definition
 		if d.Name != prepareName {
 			continue
 		}
-		if !d.TransientResult || !d.ReadOnly || !d.Output.Properties["pages"].Confidential || !slices.Contains(d.Tags, c.TagPrivateContext) {
-			t.Fatal("PDF preview must stay private and transient")
+		if !d.TransientResult || !d.ReadOnly || !d.Output.Properties["pages"].BusinessData || d.Output.HasConfidentialFields() ||
+			!d.AllowsOrigin(c.OriginHumanUI) || !d.AllowsOrigin(c.OriginAgent) || slices.Contains(d.Tags, c.TagPrivateContext) {
+			t.Fatal("PDF previews must be transient, protected and available to both authorized channels")
 		}
 		return
 	}

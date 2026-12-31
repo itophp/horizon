@@ -3,6 +3,9 @@ import { useState } from "react";
 import { Bot, Network, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { AiTeamGetOutput } from "@/api/generated/capability-ai-config";
+import type { AIRun } from "@/api/generated/models";
+import { useSession } from "@/features/identity/auth";
+import { CapabilityCallsButton } from "./usage/capability-calls-button";
 import { ApiError } from "@/api/client/request";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -24,6 +27,50 @@ import { RunStatusBadge, useAiKey } from "./shared";
 
 type Branch = AiTeamGetOutput["items"][number];
 
+export function WorkbenchCalls({ task }: { task: AIRun | Branch }) {
+  const { permissions } = useSession();
+  const { t } = useTranslation("ai");
+  const active = useWorkspaceActive();
+  if (
+    !active ||
+    !permissions.includes("assistant:use") ||
+    !permissions.includes("ai.usage.list") ||
+    !permissions.includes("ai.usage.get")
+  )
+    return null;
+  // The task API drops fractional seconds. A branch has no finish timestamp.
+  const start = Date.parse(task.createdAt);
+  const end =
+    "finishedAt" in task && task.finishedAt
+      ? Date.parse(task.finishedAt)
+      : start + task.durationMs;
+  const branch = "agentRef" in task;
+  return (
+    <CapabilityCallsButton
+      context={
+        branch
+          ? teamAgentName(
+              task.name,
+              task.agentRef,
+              t("usage.agentNameUnavailable"),
+            )
+          : task.collaboration
+            ? t("team.lead")
+            : t("workbench.assistant")
+      }
+      range={{
+        scope: "own",
+        origin: "workbench",
+        runRef: branch ? `branch:${task.id}` : `ai:${task.id}`,
+        scene: branch ? "specialist" : "workbench",
+        zone: "UTC",
+        from: task.createdAt,
+        to: new Date(end + 1000).toISOString(),
+      }}
+    />
+  );
+}
+
 export function teamAgentName(name: string, ref: string, unavailable: string) {
   return name.trim() && name !== ref.split("@")[0] ? name : unavailable;
 }
@@ -32,10 +79,12 @@ function BranchTrace({
   branch,
   names,
   runId,
+  workbench,
 }: {
   branch: Branch;
   names: Map<string, string>;
   runId: number;
+  workbench: boolean;
 }) {
   const { t, i18n } = useTranslation("ai");
   const client = useQueryClient();
@@ -71,6 +120,7 @@ function BranchTrace({
           </TraceTitle>
         </TraceLine>
         <RunStatusBadge status={branch.status} />
+        {workbench && !running && <WorkbenchCalls task={branch} />}
         {branch.canCancel && (
           <Button
             type="button"
@@ -142,10 +192,12 @@ export function TeamTrace({
   runId,
   status,
   defaultOpen = true,
+  workbench = false,
 }: {
   runId: number;
   status: string;
   defaultOpen?: boolean;
+  workbench?: boolean;
 }) {
   const { t } = useTranslation("ai");
   const [open, setOpen] = useState(defaultOpen);
@@ -183,7 +235,7 @@ export function TeamTrace({
               onRetry={() => void team.refetch()}
             />
           ) : (
-            <TeamDetails team={team.data} />
+            <TeamDetails team={team.data} workbench={workbench} />
           )}
         </TraceCollapsibleContent>
       </TraceCollapsible>
@@ -191,7 +243,13 @@ export function TeamTrace({
   );
 }
 
-function TeamDetails({ team }: { team: AiTeamGetOutput }) {
+function TeamDetails({
+  team,
+  workbench,
+}: {
+  team: AiTeamGetOutput;
+  workbench: boolean;
+}) {
   const { t, i18n } = useTranslation("ai");
   const { runId, items, promptTokens, completionTokens, durationMs } = team;
   const tokens = items.reduce(
@@ -229,6 +287,7 @@ function TeamDetails({ team }: { team: AiTeamGetOutput }) {
                 runId={runId}
                 branch={branch}
                 names={names}
+                workbench={workbench}
               />
             ))}
           </ol>

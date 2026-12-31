@@ -77,9 +77,7 @@ func TestHRPayTypeArrivalAndHistory(t *testing.T) {
 	if _, err := f.call(t, reader, "hr.payType.assign", in); c.Code(err) != "forbidden" {
 		t.Fatalf("read-only assignment: %v", err)
 	}
-	if _, err := f.callWith(t, f.root, "hr.payType.list", hrObj{}, "pay-type-agent", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatalf("agent read: %v", err)
-	}
+	f.requireSameRead(t, f.root, "hr.payType.list", hrObj{})
 }
 
 func TestHRPayTypeTransfer(t *testing.T) {

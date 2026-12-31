@@ -30,7 +30,7 @@ func New(core *governance.Core, options Options) *Module {
 
 func (m *Module) Entries() []registry.Entry {
 	personal, shared := mailboxManager{Module: m}, mailboxManager{Module: m, shared: true}
-	return []registry.Entry{
+	entries := []registry.Entry{
 		{Definition: mailboxListDefinition(), Handler: contracts.Handler{Execute: personal.listMailboxes}},
 		{Definition: mailboxGetDefinition(), Handler: contracts.Handler{Execute: m.getMailbox}},
 		{Definition: mailboxOnboardDefinition(), Handler: contracts.Handler{ExecuteTx: personal.onboard}},
@@ -68,4 +68,16 @@ func (m *Module) Entries() []registry.Entry {
 		{Definition: inboxSyncDefinition(), Handler: contracts.Handler{ExecuteTx: m.syncInbox("pop3")}},
 		{Definition: imapInboxSyncDefinition(), Handler: contracts.Handler{ExecuteTx: m.syncInbox("imap")}},
 	}
+	for i := range entries {
+		d := &entries[i].Definition
+		// Personal mailbox queries do not resolve shared mailbox IDs.
+		// Message submission identifies a delivery, not a message.
+		switch d.Name {
+		case "mail.mailbox.get", "mail.mailbox.onboard", "mail.mailbox.update", "mail.mailbox.enable", "mail.mailbox.disable",
+			"mail.message.get", "mail.message.analyze", "mail.message.translate", "mail.message.flag.update":
+			d.ObjectKey = d.Entity
+			d.ObjectEvents = d.SuccessEvents
+		}
+	}
+	return entries
 }

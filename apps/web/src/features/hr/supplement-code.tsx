@@ -17,6 +17,27 @@ export function newToken() {
   ).join("");
 }
 
+async function supplementImage(token: string) {
+  // Render locally before committing. A failed QR import must not create a case.
+  const { toString } = await import("qrcode");
+  const url = new URL("/onboarding/supplement", window.location.origin);
+  url.hash = token;
+  const svg = await toString(url.href, { type: "svg", margin: 4 });
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+
+export async function prepareSupplement() {
+  const value = newToken();
+  const image = await supplementImage(value);
+  return {
+    value,
+    render(data: unknown) {
+      const { id, supplementExpiresAt: expires } = receipt.parse(data);
+      return <CodeImage code={{ id, expires, image }} />;
+    },
+  };
+}
+
 export async function issueCode(
   api: Actions,
   event: "create" | "issueSupplement",
@@ -24,11 +45,7 @@ export async function issueCode(
   token: string,
   signal: AbortSignal,
 ): Promise<SupplementCode> {
-  // Render locally before committing. A failed QR import must not create a case.
-  const { toString } = await import("qrcode");
-  const url = new URL("/onboarding/supplement", window.location.origin);
-  url.hash = token;
-  const svg = await toString(url.href, { type: "svg", margin: 4 });
+  const image = await supplementImage(token);
   const result = await api.request(
     event,
     { ...input, supplementToken: token },
@@ -39,7 +56,7 @@ export async function issueCode(
   return {
     id: result.id,
     expires: result.supplementExpiresAt,
-    image: "data:image/svg+xml," + encodeURIComponent(svg),
+    image,
   };
 }
 

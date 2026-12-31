@@ -57,6 +57,7 @@
   "transport:identitySelectSignInIdentity": "identity_session",
   "transport:identityStartFederation": "identity_session",
   "transport:useIdentityFederationProviders": "identity_session",
+  "transport:useIdentityMe": "identity_session",
   "transport:useIdentitySnapshot": "identity_session",
   "transport:useIdentityTemporaryAccess": "iam_temporary_access",
   "transport:useSystemEcho": "system_probe",

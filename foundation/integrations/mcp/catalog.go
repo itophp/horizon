@@ -17,7 +17,7 @@ func (s *Service) optionsEntry() registry.Entry {
 		Name: "mcp.capability.options", Version: version, Layer: contracts.LayerAtomic,
 		Title: "List application token permissions", Description: "Select exact authorized capability versions for an application token.",
 		Domain: "mcp", Entity: "mcp_token", Authorization: contracts.AuthorizationAuthenticated,
-		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
+		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent},
 		Tags:           []string{"mcp", "read", contracts.AuthenticatedProviderTag, contracts.OrganizationScopedTag, contracts.TagSessionRequired},
 		Executor:       "go:mcp.capability.options", Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Input:  contracts.Object(map[string]*contracts.Schema{}),

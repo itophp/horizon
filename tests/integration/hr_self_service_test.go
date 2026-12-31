@@ -41,16 +41,14 @@ func TestHRSelfService(t *testing.T) {
 	if _, err = f.call(t, other, "hr.self.get", hrObj{"id": employeeID}); err == nil {
 		t.Fatal("foreign id accepted")
 	}
-	if _, err = f.callWith(t, subject, "hr.self.get", hrObj{}, "self-model", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatal("model access", err)
-	}
+	f.requireSameRead(t, subject, "hr.self.get", hrObj{})
 	profile := hrObj{"mobile": "13900000000", "address": "Private address", "email": "my@example.test", "contacts": []any{hrObj{"name": "Emergency", "relation": "Family", "phone": "13000000000", "priority": "1"}}}
 	update := hrObj{"kind": "profile", "profile": profile, "revision": 1}
 	if _, err = f.call(t, other, "hr.self.request", update); err == nil {
 		t.Fatal("unlinked submission")
 	}
-	if _, err = f.callWith(t, subject, "hr.self.request", update, "agent-profile", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatal("model wrote contact changes", err)
+	if _, err = f.callWith(t, other, "hr.self.request", update, "agent-unlinked", c.OriginAgent); err == nil {
+		t.Fatal("agent submitted an unlinked profile")
 	}
 	if _, err = f.call(t, subject, "hr.self.request", hrObj{"kind": "profile", "profile": original["profile"], "revision": 1}); err == nil {
 		t.Fatal("unchanged submission")
@@ -59,7 +57,9 @@ func TestHRSelfService(t *testing.T) {
 		t.Helper()
 		return decodePayload[hrObj](t, f.ok(t, subject, "hr.self.request", input).Data)["id"]
 	}
-	pending := submit(update)
+	proposal, err := f.callWith(t, subject, "hr.self.request", update, "agent-profile", c.OriginAgent)
+	succeeded(t, proposal, err)
+	pending := decodePayload[hrObj](t, proposal.Data)["id"]
 	dossier := f.run(t, "hr.onboarding.get", hrObj{"id": ready["id"]})
 	edited := dossier["profile"].(hrObj)
 	edited["address"] = "HR correction"

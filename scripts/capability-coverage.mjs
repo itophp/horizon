@@ -224,10 +224,14 @@ export function analyze(directory, reviews, frontend = []) {
         source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
       symbol,
     };
-    const reviewed = (path) => {
-      const hash = createHash("sha256")
-        .update(node.getText(source))
+    // Hash the same source text on LF and CRLF checkouts. Preserve every
+    // other character so edits to a reviewed call still fail the check.
+    const invocationHash = () =>
+      createHash("sha256")
+        .update(node.getText(source).replaceAll("\r\n", "\n"))
         .digest("hex");
+    const reviewed = (path) => {
+      const hash = invocationHash();
       const key = [file, symbol, hash].join(":");
       const reason = reviews[key];
       if (typeof reason === "string" && reason && !seen.has(key)) seen.add(key);
@@ -298,12 +302,7 @@ export function analyze(directory, reviews, frontend = []) {
       return reviewed("gateway");
     for (const name of names)
       for (const version of versions) {
-        const key = [
-          file,
-          symbol,
-          name,
-          createHash("sha256").update(node.getText(source)).digest("hex"),
-        ].join(":");
+        const key = [file, symbol, name, invocationHash()].join(":");
         const wrapper =
           reviews[key] && ts.findAncestor(node, ts.isVariableDeclaration);
         if (wrapper && ts.isIdentifier(wrapper.name) && !seen.has(key)) {

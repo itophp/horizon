@@ -16,7 +16,7 @@ import (
 
 func suggestionDefinition() c.Definition {
 	brief := c.Str(1, 2000)
-	brief.Confidential = true
+	brief.BusinessData = true
 	def := templateDefinition("suggest", "Suggest a form and approval branches",
 		c.Object(map[string]*c.Schema{"sourceText": brief, "locale": c.Enum("zh-CN", "en"), "design": designSchema(), "branchId": c.Text()}, "sourceText", "locale", "design"),
 		c.Object(map[string]*c.Schema{"design": designSchema(), "unresolved": arrayOf(c.Text())}, "design"))
@@ -33,13 +33,24 @@ func suggestionModelOutput() *c.Schema {
 	return output
 }
 
+// Direct Gateway calls have no page. Never accept an unverified page reference.
+func suggestionContext(ctx context.Context, page string) bool {
+	meta, ok := gateway.CurrentInvocation(ctx)
+	if !ok {
+		return false
+	}
+	if ref := meta.Runtime; ref != nil {
+		return ref.ApplicationID == "approval" && ref.PageID == page && ref.DefinitionDigest != ""
+	}
+	return meta.Origin == c.OriginHumanUI || meta.Origin == c.OriginAgent
+}
+
 func (p Plugin) suggest(ctx context.Context, in c.Input) (c.Output, error) {
 	user, err := designer(ctx, "suggest")
 	if err != nil {
 		return c.Output{}, err
 	}
-	meta, ok := gateway.CurrentInvocation(ctx)
-	if !ok || meta.Runtime == nil || meta.Runtime.ApplicationID != "approval" || meta.Runtime.PageID != editorPage || meta.Runtime.DefinitionDigest == "" ||
+	if !suggestionContext(ctx, editorPage) ||
 		!user.Can("assistant:use") || (!user.Can("approval.template.create") && !user.Can("approval.template.update")) {
 		return c.Output{}, c.Problem("forbidden")
 	}
@@ -68,7 +79,9 @@ func (p Plugin) generateInline(ctx context.Context, user *identity.Principal, co
 	meta, _ := gateway.CurrentInvocation(ctx)
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	gateway.ObserveAIComponent(ctx, gateway.AIComponent{ApplicationID: "approval", PageID: meta.Runtime.PageID, ComponentID: component, Kind: "form", SceneID: scene, ConfigurationVersion: meta.Runtime.DefinitionDigest})
+	if meta.Runtime != nil {
+		gateway.ObserveAIComponent(ctx, gateway.AIComponent{ApplicationID: "approval", PageID: meta.Runtime.PageID, ComponentID: component, Kind: "form", SceneID: scene, ConfigurationVersion: meta.Runtime.DefinitionDigest})
+	}
 	cfg, err := p.Core.ResolveAIModel(ctx, user, governance.ModelWorkspace)
 	if err != nil {
 		return "", c.Problem("unavailable")

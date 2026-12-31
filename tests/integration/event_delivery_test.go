@@ -189,8 +189,18 @@ func TestDurableApprovalAndBusinessReceipt(t *testing.T) {
 	ctx := t.Context()
 	e := assignedEvent(h)
 	publishWithoutHub(t, h, e)
-	record := h.ok(t, h.root, "example.record.create", map[string]any{"title": "Pending archive"})
-	id := rowID(t, record)
+	// Archive is a direct action for both human and Agent callers (covered
+	// by TestCapabilityChannelParity). Use an actual four-eyes business
+	// action here so approval is required independently of the entry point.
+	reviewer := h.account(t, "event-reviewer", "capability:approve")
+	var id string
+	if err := h.pool.QueryRow(ctx, "SELECT gen_random_uuid()::text").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	input := contracts.Input{
+		"requestId": id, "reason": "Review event delivery and business receipts",
+		"filter": map[string]any{"beforeId": 1000, "afterId": 0, "limit": 10, "workspace": true},
+	}
 	var run *harness.Run
 	var pending *contracts.Result
 	var launched int
@@ -202,9 +212,9 @@ func TestDurableApprovalAndBusinessReceipt(t *testing.T) {
 			return nil, err
 		}
 		bound := gateway.WithTaskReference(ctx, gateway.TaskReference{RunID: run.ID, TenantID: e.TenantID, AccountID: h.root.id})
-		pending, err = h.gw.Invoke(bound, gateway.Request{Name: "example.record.archive", Version: "1.0.0", Origin: contracts.OriginAgent,
+		pending, err = h.gw.Invoke(bound, gateway.Request{Name: "identity.audit.requestExport", Version: "1.0.0", Origin: contracts.OriginAgent,
 			CausationID: fmt.Sprintf("run:%d", run.ID), CorrelationID: run.CorrelationID, TriggerDepth: 1,
-			Input: contracts.Input{"id": id}, IdempotencyKey: "archive-pending"})
+			Input: input, IdempotencyKey: id})
 		if err != nil {
 			return run, err
 		}
@@ -242,7 +252,7 @@ func TestDurableApprovalAndBusinessReceipt(t *testing.T) {
 				t.Fatal(x)
 			}
 			i := x.Invocations[0]
-			if i.ApprovalID != pending.ApprovalID || i.ApprovalExpiresAt == nil || i.InvocationID != pending.InvocationID || i.ApprovalStatus != approval || i.Status != status || len(i.Receipts) != events || events == 1 && i.Receipts[0] != "example.record.archived" {
+			if i.ApprovalID != pending.ApprovalID || i.ApprovalExpiresAt == nil || i.InvocationID != pending.InvocationID || i.ApprovalStatus != approval || i.Status != status || len(i.Receipts) != events || events == 1 && i.Receipts[0] != "identity.audit.export.authorized" {
 				t.Fatalf("incorrect evidence %+v", i)
 			}
 			return
@@ -250,7 +260,15 @@ func TestDurableApprovalAndBusinessReceipt(t *testing.T) {
 		t.Fatal("event not visible to owner")
 	}
 	check("pending", "awaiting_approval", 0)
-	deliveryCheck(t, h, `SELECT status='draft' FROM example_records WHERE tenant_id='tenant-a' AND id=$1`, id)
+	noPermit := func() {
+		t.Helper()
+		deliveryCheck(t, h, `SELECT NOT EXISTS(SELECT 1 FROM iam_audit_export_permits WHERE tenant_id='tenant-a' AND request_id=$1)
+			AND NOT EXISTS(SELECT 1 FROM cap_outbox WHERE tenant_id='tenant-a' AND invocation_id=$2)`, id, pending.InvocationID)
+	}
+	noPermit()
+	if _, err := h.gw.Decide(h.root.ctx, pending.ApprovalID, true, "self"); contracts.Code(err) != "forbidden" {
+		t.Fatal("requester approved their own export", err)
+	}
 	foreign := h.account(t, "event-other", "projects:read")
 	if _, err := h.gw.Decide(foreign.ctx, pending.ApprovalID, true, ""); contracts.Code(err) != "forbidden" {
 		t.Fatal("another actor decided a card", err)
@@ -265,13 +283,17 @@ func TestDurableApprovalAndBusinessReceipt(t *testing.T) {
 		}
 	}
 	check("pending", "awaiting_approval", 0)
-	decision, err := h.gw.Decide(h.root.ctx, pending.ApprovalID, true, "")
+	noPermit()
+	decision, err := h.gw.Decide(reviewer.ctx, pending.ApprovalID, true, "Reviewed export")
 	if err != nil || decision.InvocationID != pending.InvocationID || decision.Status != contracts.StatusSucceeded {
 		t.Fatal(err, decision)
 	}
 	check("executed", "succeeded", 1)
-	deliveryCheck(t, h, `SELECT status='archived' AND (SELECT count(*) FROM ai_runs WHERE event_id=$2)=1 AND
-        (SELECT count(*) FROM cap_approvals WHERE invocation_id=$3)=1 FROM example_records WHERE tenant_id='tenant-a' AND id=$1`, id, e.EventID, pending.InvocationID)
+	deliveryCheck(t, h, `SELECT (SELECT count(*) FROM ai_runs WHERE event_id=$2)=1 AND
+		(SELECT count(*) FROM cap_approvals WHERE invocation_id=$3)=1 AND
+		(SELECT count(*) FROM iam_audit_export_permits WHERE tenant_id='tenant-a' AND request_id=$1 AND account_id=$4)=1 AND
+		(SELECT count(*) FROM cap_outbox WHERE tenant_id='tenant-a' AND invocation_id=$3 AND account_id=$4
+			AND event_type='identity.audit.export.authorized' AND aggregate_id=$1::text)=1`, id, e.EventID, pending.InvocationID, h.root.id)
 }
 
 func TestDurableRegistrationAndFrozenPolicies(t *testing.T) {

@@ -45,7 +45,7 @@ import { BrandMark, EditorDialog, useAdminData, ErrorBanner } from "./shared";
 
 export function ConsoleLayout() {
   const location = useLocation();
-  // The personal home and workbench already host the shared assistant.
+  // Home and the full workbench share the same conversation area.
   const onAgentPage =
     !!matchPath("/home", location.pathname) ||
     /^\/ai(\/|$)/.test(location.pathname);

@@ -47,15 +47,15 @@ func (p Plugin) salaryEntries() []registry.Entry {
 	filters, _ := salaryFilters()
 	list := c.Object(fields{"page": c.Int(1, 1000000), "pageSize": c.Int(1, 100), "filters": filters})
 	result := c.Object(fields{"page": number(), "pageSize": number(), "total": count, "waiting": count, "pending": count, "approved": count,
-		"items": c.ConfidentialField(many(c.Object(listRow, "id", "employeeNo", "name", "payer", "since", "until", "stage", "tasks")))},
+		"items": c.BusinessField(many(c.Object(listRow, "id", "employeeNo", "name", "payer", "since", "until", "stage", "tasks")))},
 		"page", "pageSize", "total", "waiting", "pending", "approved", "items")
 	records := []registry.Entry{
 		entry(salaryListName, "List payroll assignments and salary tasks without amounts", "read", list, result, c.Handler{Execute: p.salaryList}),
-		entry(salaryGetName, "Read salary history for one authorized payroll assignment", "read", c.Object(fields{"id": caseKey()}, "id"), c.ConfidentialField(c.Object(summary, "id", "name", "employeeNo", "payer", "payerId", "since", "until", "history", "tasks", "today")), c.Handler{Execute: p.salaryGet}),
-		entry(salaryContextName, "Check salary basis and previous amounts on the selected day", "read", c.Object(fields{"id": caseKey(), "day": dateSchema()}, "id", "day"), c.ConfidentialField(context), c.Handler{Execute: p.salaryContext}),
-		entry(salaryRequestName, "Submit a salary change for independent review", "write", c.Object(fields{"request": c.ConfidentialField(request)}, "request"), ack(), c.Handler{ExecuteTx: p.requestSalary}, "hr.salary.requested"),
-		entry(salaryImportName, "Submit initial salary records for individual review", "write", c.Object(fields{"payerId": number(), "rows": c.ConfidentialField(c.Array(row, 1, 1<<31-1))}, "payerId", "rows"), c.Object(fields{"count": number()}, "count"), c.Handler{ExecuteTx: p.importSalaries}, "hr.salary.requested"),
-		entry(salaryReviewName, "Review or return a salary change prepared by another operator", "confirm", changeInput(fields{"approve": c.Bool(), "note": c.ConfidentialField(c.Str(0, 1000))}, "approve", "note"), ack(), c.Handler{ExecuteTx: p.reviewSalary}, "hr.salary.reviewed"),
+		entry(salaryGetName, "Read salary history for one authorized payroll assignment", "read", c.Object(fields{"id": caseKey()}, "id"), c.BusinessField(c.Object(summary, "id", "name", "employeeNo", "payer", "payerId", "since", "until", "history", "tasks", "today")), c.Handler{Execute: p.salaryGet}),
+		entry(salaryContextName, "Check salary basis and previous amounts on the selected day", "read", c.Object(fields{"id": caseKey(), "day": dateSchema()}, "id", "day"), c.BusinessField(context), c.Handler{Execute: p.salaryContext}),
+		entry(salaryRequestName, "Submit a salary change for independent review", "write", c.Object(fields{"request": c.BusinessField(request)}, "request"), ack(), c.Handler{ExecuteTx: p.requestSalary}, "hr.salary.requested"),
+		entry(salaryImportName, "Submit initial salary records for individual review", "write", c.Object(fields{"payerId": number(), "rows": c.BusinessField(c.Array(row, 1, 1<<31-1))}, "payerId", "rows"), c.Object(fields{"count": number()}, "count"), c.Handler{ExecuteTx: p.importSalaries}, "hr.salary.requested"),
+		entry(salaryReviewName, "Review or return a salary change prepared by another operator", "confirm", changeInput(fields{"approve": c.Bool(), "note": c.BusinessField(c.Str(0, 1000))}, "approve", "note"), ack(), c.Handler{ExecuteTx: p.reviewSalary}, "hr.salary.reviewed"),
 		entry(salaryApplyName, "Confirm an approved salary change on or after its effective day", "confirm", changeInput(nil), ack(), c.Handler{ExecuteTx: p.applySalary}, "hr.salary.applied"),
 	}
 	for i := range records {

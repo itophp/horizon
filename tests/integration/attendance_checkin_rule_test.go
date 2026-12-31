@@ -136,7 +136,8 @@ func TestAttendanceCheckinRuleIsolation(t *testing.T) {
 		t.Fatal(history)
 	}
 	reject(f.root, "get", hrObj{"id": id, "revision": 3}, "not_found")
-	agent, err := f.callWith(t, f.root, prefix+"get", hrObj{"id": id}, "local-checkin-agent", c.OriginAgent)
+	f.requireSameRead(t, f.root, prefix+"get", hrObj{"id": id})
+	agent, err := f.callWith(t, denied, prefix+"get", hrObj{"id": id}, "local-checkin-agent", c.OriginAgent)
 	rejected(t, agent, err, "forbidden")
 	var old int
 	if err = f.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM attendance_policies)+(SELECT count(*) FROM attendance_rules)+(SELECT count(*) FROM attendance_holidays)+(SELECT count(*) FROM attendance_periods)`).Scan(&old); err != nil || old != 0 {

@@ -197,6 +197,10 @@ func (s *Service) workJob(ctx context.Context, j teamJob) {
 
 type jobActiveKey struct{}
 
+func teamJobTool(d contracts.Definition) bool {
+	return d.ReadOnly && d.Kind != contracts.KindExternal
+}
+
 func checkJobActive(ctx context.Context) error {
 	if check, ok := ctx.Value(jobActiveKey{}).(func(context.Context) error); ok {
 		return check(ctx)
@@ -235,7 +239,7 @@ func (s *Service) executeJob(ctx context.Context, j teamJob) error {
 	if modelConfiguration(cfg) != pin.ModelConfiguration {
 		return contracts.Problem("context_changed")
 	}
-	block, err := s.managedContext(ctx, s.contextOf(ctx, p, aicontext.Page{}, nil), profile, contracts.OriginAutomation)
+	block, err := s.managedContext(ctx, s.contextOf(ctx, p, aicontext.Page{}, nil), profile, true)
 	if err != nil {
 		return err
 	}

@@ -108,8 +108,14 @@ func (m *Module) applicationAvailable(ctx context.Context, tx pgx.Tx, tenant str
 func (a Application) handler(h contracts.Handler) contracts.Handler {
 	check := func(ctx context.Context) error {
 		meta, ok := gateway.CurrentInvocation(ctx)
-		if !ok || meta.ModelContext || (meta.Origin != contracts.OriginHumanUI &&
-			!(meta.Origin == contracts.OriginCapability && meta.ParentCapability != "" && slices.Contains(a.Callers, meta.ParentCapability))) {
+		if !ok {
+			return contracts.Problem("forbidden")
+		}
+		if meta.Origin == contracts.OriginCapability {
+			if meta.ParentCapability == "" || !slices.Contains(a.Callers, meta.ParentCapability) {
+				return contracts.Problem("forbidden")
+			}
+		} else if origin := meta.AuthorizationOrigin(); origin != contracts.OriginHumanUI && origin != contracts.OriginAgent {
 			return contracts.Problem("forbidden")
 		}
 		return nil

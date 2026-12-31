@@ -51,7 +51,7 @@ func (m *Module) compileEntry() registry.Entry {
 	output := contracts.Object(map[string]*contracts.Schema{
 		"changes": {Type: "array", Items: definitionChangeInput()}, "definition": contracts.Str(1, 1<<20),
 	})
-	return designAction("compile", "Compile an authorized workflow intent against an exact application revision.", contracts.OriginWorkflow, input, output, m.compileDesign)
+	return designAction("compile", "Compile an authorized workflow intent against an exact application revision.", []contracts.Origin{contracts.OriginWorkflow}, input, output, m.compileDesign)
 }
 
 func (m *Module) compileDesign(ctx context.Context, in contracts.Input) (contracts.Output, error) {

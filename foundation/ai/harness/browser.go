@@ -125,9 +125,6 @@ func (t *browserTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Op
 	if callID == "" || len(callID) > 120 {
 		return `{"ok":false,"code":"invalid","issue":{"reason":"requestIdentifier","field":"toolCallId","constraint":"120"}}`, nil
 	}
-	if len(raw) > 12000 {
-		return `{"ok":false,"code":"invalid","issue":{"reason":"maxBytes","field":"arguments","constraint":"12000"}}`, nil
-	}
 	interrupted, _, _ := tool.GetInterruptState[any](ctx)
 	if interrupted && t.bridge.result != nil && t.bridge.result.ID == callID && t.bridge.result.Name == t.definition.Name {
 		return t.bridge.result.Arguments, nil
@@ -272,9 +269,6 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 	if len(in.SessionID) > 80 {
 		return nil, contracts.Invalid("maxBytes", "sessionId", "80")
 	}
-	if len(in.Result) > 12000 {
-		return nil, contracts.Invalid("maxBytes", "toolResult", "12000")
-	}
 	q := dbgen.New(s.Core.Pool)
 	if err = q.AIExpirePageTools(ctx, dbgen.AIExpirePageToolsParams{TenantID: p.TenantID, AccountID: p.Account.ID}); err != nil {
 		return nil, err
@@ -413,7 +407,7 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		Gateway: s.gateway, TraceID: run.TraceID,
 		Task: gateway.TaskReference{RunID: run.ID, TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID},
 	}
-	available, release, err := s.runTools(ctx, adapter, run, profile, true)
+	available, release, err := s.runTools(ctx, adapter, run, profile)
 	if err != nil {
 		_, err = fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
 		return nil, err
@@ -437,7 +431,7 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		material, err = s.recallMemory(ctx, p, run, memoryPage(trusted))
 	}
 	if err == nil && profile != nil {
-		projected, e := s.managedContext(ctx, trusted, *profile, contracts.OriginAgent)
+		projected, e := s.managedContext(ctx, trusted, *profile, false)
 		err = e
 		projected.Page, projected.Semantic = trusted.Page, trusted.Semantic
 		trusted = projected
@@ -456,12 +450,17 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 	opts := s.discoveryOptions(adapter, available, manifest.AuthorityStamp, run.Question, trusted)
 	opts.Checkpoint = &manifest.Discovery
 	answer, pending, err := browserIteration(ctx, chat, available, manifest.Tools, checkpoint, messages, result, trusted.Prompt()+material, profile, opts)
+	run.TenantID = p.TenantID
+	if errors.Is(err, errAuthorityChanged) {
+		answer, err = s.committedWriteReceipt(ctx, p, run)
+		pending = nil
+	} else if err == nil {
+		AttachInvocations(ctx, s.audit, run)
+	}
 	if err != nil {
 		_, err = failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_agent_execution"), started)
 		return nil, err
 	}
-	run.TenantID = p.TenantID
-	AttachInvocations(ctx, s.audit, run)
 	names := append([]string{}, manifest.Used...)
 	status := StatusCompleted
 	for _, inv := range run.Invocations {

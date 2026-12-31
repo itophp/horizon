@@ -20,9 +20,9 @@ const (
 )
 
 func (p Plugin) checkinRuleEntries() []registry.Entry {
-	config := c.ConfidentialField(checkinConfigSchema())
+	config := c.BusinessField(checkinConfigSchema())
 	ack := required(fields{"id": number(), "revision": number()})
-	rangeInput := c.ConfidentialField(checkinRangeSchema())
+	rangeInput := c.BusinessField(checkinRangeSchema())
 	page := func(extra fields, keys ...string) *c.Schema {
 		extra["page"], extra["pageSize"] = number(), c.Int(1, 200)
 		return c.Object(extra, keys...)
@@ -47,7 +47,7 @@ func (p Plugin) checkinRuleEntries() []registry.Entry {
 		action("get", "Read a complete local check-in rule revision", c.Object(fields{"id": number(), "revision": number()}, "id"), required(fields{"id": number(), "revision": number(), "config": config}), c.Handler{Execute: p.getCheckinRule}, checkinRevisionEntity),
 		action("revisions", "List the revision history of a local check-in rule", page(fields{"id": number()}, "id"), revisions, c.Handler{Execute: p.checkinRevisions}, checkinRevisionEntity, "account"),
 		action("members", "List employees within a proposed check-in scope", page(fields{"range": rangeInput, "keyword": c.Str(0, 160)}, "range"), paged(rows), c.Handler{Execute: p.checkinMembers}, "hr_employee", "department"),
-		action("references", "Look up selected employee or department labels", required(fields{"kind": c.Enum("people", "departments"), "ids": c.ConfidentialField(many(number()))}), required(fields{"items": c.ConfidentialField(many(required(rows)))}), c.Handler{Execute: p.checkinReferences}, "hr_employee", "department"),
+		action("references", "Look up selected employee or department labels", required(fields{"kind": c.Enum("people", "departments"), "ids": c.BusinessField(many(number()))}), required(fields{"items": c.BusinessField(many(required(rows)))}), c.Handler{Execute: p.checkinReferences}, "hr_employee", "department"),
 		action("save", "Save a complete local check-in rule without activating it", c.Object(fields{"id": number(), "expectedRevision": number(), "config": config}, "config"), ack, c.Handler{ExecuteTx: p.saveCheckinRule}, checkinRevisionEntity, "hr_employee", "department"),
 	}
 }

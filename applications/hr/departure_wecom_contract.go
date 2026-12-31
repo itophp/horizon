@@ -20,8 +20,8 @@ const (
 
 // Both entry points require their own exact, versioned parent for each private step.
 func (p Plugin) departureWeComEntries() []registry.Entry {
-	request := changeInput(fields{"wecomTarget": c.ConfidentialField(c.Str(64, 64)), "mailboxChecked": c.Bool()}, "wecomTarget", "mailboxChecked")
-	decision := changeInput(fields{"decision": c.Enum("retry", "verified", "notApplicable"), "note": c.ConfidentialField(c.Str(1, 1000))}, "decision", "note")
+	request := changeInput(fields{"wecomTarget": c.BusinessField(c.Str(64, 64)), "mailboxChecked": c.Bool()}, "wecomTarget", "mailboxChecked")
+	decision := changeInput(fields{"decision": c.Enum("retry", "verified", "notApplicable"), "note": c.BusinessField(c.Str(1, 1000))}, "decision", "note")
 	remove := humanDecision(composite(entry(removeMemberName, "Remove a verified departed member from WeCom", "provision", request, ack(), c.Handler{Execute: p.removeMember}, "hr.departure.checked")))
 	reconcile := humanDecision(entry(reconcileMemberName, "Record a verified WeCom departure investigation", "provision", decision, ack(), c.Handler{ExecuteTx: p.reconcileMember}, reconciledRemovalEvent))
 	entries := []registry.Entry{remove, reconcile}

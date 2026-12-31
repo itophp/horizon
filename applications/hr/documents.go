@@ -25,8 +25,8 @@ func (p Plugin) fileEntries() []registry.Entry {
 	uploaded := ack()
 	uploaded.Properties["fileId"] = number()
 	entries := []registry.Entry{
-		entry(uploadName, "Attach a private HR document", "write", changeInput(fields{"name": c.ConfidentialField(c.Str(1, 255)), "category": c.Enum(registration.Materials...), "content": c.ConfidentialField(c.Text())}, "name", "category", "content"), uploaded, c.Handler{ExecuteTx: p.upload}, "hr.document.uploaded"),
-		entry(downloadName, "Read the original document of an authorized dossier", "original", c.Object(fields{"id": caseKey(), "fileId": number()}, "id", "fileId"), c.Object(fields{"name": c.ConfidentialField(c.Text()), "mime": c.Text(), "content": c.ConfidentialField(c.Text())}, "name", "mime", "content"), c.Handler{Execute: p.download}),
+		entry(uploadName, "Attach a private HR document", "write", changeInput(fields{"name": c.BusinessField(c.Str(1, 255)), "category": c.Enum(registration.Materials...), "content": c.BusinessField(c.Text())}, "name", "category", "content"), uploaded, c.Handler{ExecuteTx: p.upload}, "hr.document.uploaded"),
+		entry(downloadName, "Read the original document of an authorized dossier", "original", c.Object(fields{"id": caseKey(), "fileId": number()}, "id", "fileId"), c.Object(fields{"name": c.BusinessField(c.Text()), "mime": c.Text(), "content": c.BusinessField(c.Text())}, "name", "mime", "content"), c.Handler{Execute: p.download}),
 		entry(inspectName, "Verify a supporting document or request replacement", "original", changeInput(fields{"fileId": number(), "verification": c.Enum("verified", "replace")}, "fileId", "verification"), ack(), c.Handler{ExecuteTx: p.inspect}, "hr.document.verified"),
 	}
 	return append(entries, p.aiEntries()...)
@@ -186,7 +186,7 @@ func (p Plugin) aiUser(ctx context.Context, in c.Input, action string) (*identit
 	if err != nil {
 		return nil, r, err
 	}
-	if !a.CanPermanent("assistant:use") {
+	if !a.Can("assistant:use") {
 		return nil, r, c.Problem("forbidden")
 	}
 	for _, name := range []string{getName, saveName} {

@@ -287,7 +287,7 @@ settings/dictionaries/files/notifications 共用的基础设施 Core：
 | 功能 | 功能描述 | 权限/角色 | 依赖/规则 |
 |---|---|---|---|
 | Adapter.Tools() | 按 Caller（RestrictAdmin）发现其可自动化调用的能力，逐个生成 Eino 工具；目录不含 manual-only/internal-only | 继承各能力 Permission（目录发现阶段过滤） | 依赖 registry.DiscoverAutomated |
-| capabilityTool.InvokableRun | 参数反序列化→确定性幂等键 run:{runID}:{capability}:{digest}→Gateway.Invoke（Origin=Agent，correlation=run.TraceID，depth=run.Depth）；业务失败作为数据返回而非中断整轮；awaiting_approval→`approval_required`（模型须解释并等待人工确认、不得重试）；结果上限 12000 字节 | Origin=Agent：high 自动化须人工确认；critical 关闭 | 唯一业务执行入口是 Gateway；Observe 只投影能力名+状态 |
+| capabilityTool.InvokableRun | Gateway 执行，保留完整结果与调用回执。等待审批时返回 `approval_required`，按原流程等待决定 | 同一受托身份按统一业务权限、数据范围和审批执行 | [模型上下文处理](ai-access-review.md#同权回归场景)与业务授权分离 |
 
 ### 6.3 harness — Agent 运行时 / ai_runs 生命周期
 

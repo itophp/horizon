@@ -18,7 +18,7 @@ import (
 func instanceListFields(base map[string]*c.Schema) map[string]*c.Schema {
 	fields := maps.Clone(base)
 	fields["groupName"] = c.Text()
-	fields["summary"] = c.ConfidentialField(arrayOf(syncObject(map[string]*c.Schema{"label": c.Text(), "value": c.Text()})))
+	fields["summary"] = c.BusinessField(arrayOf(syncObject(map[string]*c.Schema{"label": c.Text(), "value": c.Text()})))
 	return fields
 }
 
@@ -46,15 +46,15 @@ func (p Plugin) inboxEntries(base map[string]*c.Schema) []registry.Entry {
 	getInput := syncObject(map[string]*c.Schema{"box": box, "instanceId": c.Text()})
 	fields := instanceListFields(base)
 	fields["applicantId"] = c.Int(1, 1<<53-1)
-	fields["applicantName"] = c.ConfidentialField(c.Text())
-	fields["applicantCode"] = c.ConfidentialField(c.Text())
+	fields["applicantName"] = c.BusinessField(c.Text())
+	fields["applicantCode"] = c.BusinessField(c.Text())
 	fields["firstSeenAt"] = c.Text()
 	fields["processedAt"] = c.Text()
 	fields["myStatus"] = c.Enum("pending", "approved", "rejected", "transferred", "cc")
 	list := syncDefinition("inbox.list", "List approvals received by me", listInput, syncObject(map[string]*c.Schema{"items": arrayOf(syncObject(fields))}))
 	detail := maps.Clone(fields)
 	detail["syncedAt"] = c.Text()
-	detail["actualActions"] = c.ConfidentialField(arrayOf(syncObject(map[string]*c.Schema{"status": c.Text(), "time": c.Text(), "opinion": c.Text()})))
+	detail["actualActions"] = c.BusinessField(arrayOf(syncObject(map[string]*c.Schema{"status": c.Text(), "time": c.Text(), "opinion": c.Text()})))
 	get := syncDefinition("inbox.get", "Read an approval received by me", getInput, syncObject(detail))
 	list.Entities = []string{"approval_instance", "approval_template", "approval_template_version", "account"}
 	get.Entities = list.Entities

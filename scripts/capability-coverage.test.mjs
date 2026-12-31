@@ -115,11 +115,11 @@ test("a lazy page cannot reuse an unmounted SDK exception", (t) => {
       include: ["src"],
     }),
   );
-  const invocation = 'invoke("archived.delete")';
+  const invocation = 'invoke(\n  "archived.delete"\n)';
   write(
     "src/lib/capabilities.ts",
     "function invoke(name:string){}; export const old=()=>" +
-      invocation +
+      invocation.replaceAll("\n", "\r\n") +
       '; export const current=()=>invoke("current.read");',
   );
   write(

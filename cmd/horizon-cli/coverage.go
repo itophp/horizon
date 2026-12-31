@@ -48,13 +48,17 @@ func (p project) coverage() (capcoverage.Report, error) {
 		fmt.Fprintln(p.out.stderr, err)
 	}
 	if reg.Err() == nil {
-		// Compiled metadata and stateless parsing deliberately have no persisted
+		// Metadata, parsing and diagnostic projections have no persisted result
 		// entity. Each exception is a fixed, read-only contract under review.
 		report.CheckRegistry(reg, deployment.SharedEntityReason, map[string]string{
 			"application.runtime.list@1.0.0":         "runtime_metadata",
 			"application.runtime.resolve@1.0.0":      "runtime_metadata",
 			"application.runtime.page.resolve@1.0.0": "runtime_metadata",
 			"document.excel.parse@1.0.0":             "workbook_projection",
+			// Local validation of published settings returns only validity and a failing field.
+			"wecom.configuration.check@1.0.0": "published_wecom_settings_validation",
+			// The remote directory probe reports counts and field availability without importing members.
+			"wecom.directory.check@1.0.0": "wecom_directory_access_probe",
 		})
 		cmd := p.command("", "node", "scripts/capability-coverage.mjs")
 		cmd.Stdout = nil

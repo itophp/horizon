@@ -46,7 +46,7 @@ func (p Plugin) capacityEntries() []registry.Entry {
 	change := c.Object(fields{"id": number(), "department": c.Text(), "job": c.Text(), "headcount": count, "createdAt": c.Text(), "author": c.Text()},
 		"id", "department", "job", "headcount", "createdAt", "author")
 	list := c.Object(fields{
-		"month": month, "cutoff": dateSchema(), "items": c.ConfidentialField(many(row)), "history": c.ConfidentialField(many(change)),
+		"month": month, "cutoff": dateSchema(), "items": c.BusinessField(many(row)), "history": c.BusinessField(many(change)),
 		"headcount": count, "occupied": count, "vacancies": count, "excess": count, "unplanned": count, "unmatched": count,
 	}, "month", "cutoff", "items", "history", "headcount", "occupied", "vacancies", "excess", "unplanned", "unmatched")
 	adjustment := c.Object(fields{"month": month, "departmentId": number(), "jobId": number(), "headcount": count, "baseId": count}, "month", "departmentId", "jobId", "headcount", "baseId")

@@ -64,7 +64,7 @@ services/internal/
 1. 解析参数 → Schema 校验（不合法直接记为失败步骤，不进入业务层）。
 2. 策略判定 `Admit(caller, actor=agent)`：缺权限即 `forbidden`；critical 对 Agent 一律拒绝；high 必须落审批。
 3. 需要审批时：写 `pending_approval` 步骤 + `ai_approvals` 卡片（绑定参数摘要与 10 分钟有效期），返回 `approval_required`，**不执行**。
-4. 否则带 60s 超时执行，结果统一为 `{ok, capability, data, summary, errorCode, stepId}` 信封；超过 12KB 的结果降级为 `result_too_large`，避免吞掉上下文。
+4. 否则带 60s 超时执行，结果统一为 `{ok, capability, data, summary, errorCode, stepId}` 信封；完整结果交给 Agent，按模型请求的[上下文预算](../ai-access-review.md#同权回归场景)处理。
 5. 无论成功、失败、拒绝、待审批，都写入一条 `ai_run_steps`；参数只保留 `Loggable` 字段并截断，其余以摘要代替。
 
 业务失败以数据形式回给模型（而非 Go error），让 Agent 能解释、换路或请求人工，而不是整轮 500。

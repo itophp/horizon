@@ -27,6 +27,35 @@ export function useWorkspaceInstance() {
 export function useWorkspaceActive() {
   return useWorkspaceInstance()?.active ?? true;
 }
+
+// A route can temporarily hide part of a retained workspace. Keep in-flight
+// writes and drafts mounted, but suspend the same reads and portals as a tab.
+export function WorkspacePanel({
+  visible,
+  className,
+  children,
+}: {
+  visible: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const parent = useWorkspaceInstance();
+  const [visited, setVisited] = useState(visible);
+  if (visible && !visited) setVisited(true);
+  const instance = useMemo(
+    () => (parent && !visible ? { ...parent, active: false } : parent),
+    [parent, visible],
+  );
+  if (!visited) return null;
+  return (
+    <div className={className} hidden={!visible}>
+      <WorkspaceContext.Provider value={instance}>
+        {children}
+      </WorkspaceContext.Provider>
+    </div>
+  );
+}
+
 // Editors own their lifetime. Each live editor holds its own release handle,
 // including dialogs that share a tab with a list or another editor.
 export function useWorkspaceDraft(editing: boolean) {
@@ -39,6 +68,7 @@ export function useWorkspaceDraft(editing: boolean) {
 const recentLimit = 8;
 type Tab = {
   id: string;
+  workspaceKey: string;
   location: Location;
   outlet: ReactNode;
   keepMounted: boolean | undefined;
@@ -47,6 +77,14 @@ export function WorkspaceHost() {
   const location = useLocation();
   const outlet = useOutlet();
   const handle = useMatches().at(-1)?.handle;
+  // Two routes can present the same mounted editor in different layouts.
+  const workspaceKey =
+    handle &&
+    typeof handle === "object" &&
+    "workspaceKey" in handle &&
+    typeof handle.workspaceKey === "string"
+      ? handle.workspaceKey
+      : location.pathname;
   const keepMounted =
     handle &&
     typeof handle === "object" &&
@@ -57,16 +95,25 @@ export function WorkspaceHost() {
   const [state, setState] = useState<{ locationKey: string; tabs: Tab[] }>(
     () => ({
       locationKey: location.key,
-      tabs: [{ id: crypto.randomUUID(), location, outlet, keepMounted }],
+      tabs: [
+        {
+          id: crypto.randomUUID(),
+          workspaceKey,
+          location,
+          outlet,
+          keepMounted,
+        },
+      ],
     }),
   );
   const [editors] = useState(() => new Map<string, Set<symbol>>());
   if (state.locationKey !== location.key) {
     const previous = state.tabs.find(
-      (tab) => tab.location.pathname === location.pathname,
+      (tab) => tab.workspaceKey === workspaceKey,
     );
     const current = {
       id: previous?.id ?? crypto.randomUUID(),
+      workspaceKey,
       location,
       outlet,
       keepMounted,
@@ -85,16 +132,13 @@ export function WorkspaceHost() {
     setState({ locationKey: location.key, tabs: [...tabs, current] });
   }
   const tabs = state.tabs;
-  const active = tabs.find(
-    (tab) => tab.location.pathname === location.pathname,
-  );
   return (
     <>
       {tabs.map((tab) => (
         <WorkspaceTab
           key={tab.id}
           tab={tab}
-          active={tab.id === active?.id}
+          active={tab.workspaceKey === workspaceKey}
           editors={editors}
         />
       ))}

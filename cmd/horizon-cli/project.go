@@ -315,6 +315,9 @@ func (p project) checkRules() error {
 	if err := goTool("test", "../internal/agentrules")(p); err != nil {
 		return err
 	}
+	if err := goTool("test", "-count=1", "-run", "^TestAIAccess", "../deployment")(p); err != nil {
+		return err
+	}
 	cmd := p.command("", "pnpm", "rules:check")
 	if err := p.cliChildEnv(cmd); err != nil {
 		return err

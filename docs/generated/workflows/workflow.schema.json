@@ -227,6 +227,9 @@
             "boolean"
           ]
         },
+        "x-business-data": {
+          "type": "boolean"
+        },
         "x-confidential": {
           "type": "boolean"
         },

@@ -433,6 +433,18 @@ export type AiUsageGetOutput = {
   status: string;
   totalTokens?: number;
   trace?: {
+    capabilityCalls?: Array<{
+      approvalId?: number;
+      capability: string;
+      durationMs: number;
+      errorCode?: string;
+      input: string;
+      invocationId?: string;
+      output: string;
+      status: string;
+      toolCallId?: string;
+      version: string;
+    }>;
     partial: boolean;
     request: Array<{
       content?: string;

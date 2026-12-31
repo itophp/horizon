@@ -64,27 +64,31 @@ export async function readSystemData(
         response,
         response.status === 200 ? response.data : undefined,
         (rows) =>
-          rows.map(
-            ({
-              id,
-              invocationId,
-              capability,
-              version,
-              status,
-              expiresAt,
-              approval,
-              mine,
-            }) => ({
-              id,
-              invocationId,
-              capability,
-              version,
-              status,
-              expiresAt,
-              approval,
-              mine,
-            }),
-          ),
+          // Protected exchanges stay on the requester's secure card. A
+          // generic Runtime binding cannot collect or display credentials.
+          rows
+            .filter((row) => !row.secureFields?.length)
+            .map(
+              ({
+                id,
+                invocationId,
+                capability,
+                version,
+                status,
+                expiresAt,
+                approval,
+                mine,
+              }) => ({
+                id,
+                invocationId,
+                capability,
+                version,
+                status,
+                expiresAt,
+                approval,
+                mine,
+              }),
+            ),
       );
     }
     case "system.capability-events": {

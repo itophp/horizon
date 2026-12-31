@@ -1,9 +1,11 @@
-import { Sparkles } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { buttonVariants } from "@/components/ui/button";
+import { useMatch } from "react-router";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
-import { useWorkspaceActive } from "@/features/application-runtime/workspace";
+import {
+  useWorkspaceActive,
+  WorkspacePanel,
+} from "@/features/application-runtime/workspace";
 import { Dashboard } from "@/features/home/dashboard";
 import { useSession } from "./auth";
 import { ShortcutLinks } from "./console-directory";
@@ -11,54 +13,52 @@ import { consoleMenuScope } from "./console-menu-scope";
 import { useMenuCatalog } from "./console-menus";
 import { ErrorBanner, Loading } from "./shared";
 
+const AiPage = lazy(async () => ({
+  default: (await import("@/features/ai/page")).AiPage,
+}));
+
 export function HomePage() {
   const { t } = useTranslation();
   const catalog = useMenuCatalog();
   const session = useSession();
   const active = useWorkspaceActive();
-  if (!catalog) return null;
-  const ai = catalog.routes && catalog.links.find((link) => link.to === "/ai");
+  const home = !!useMatch("/home");
+  const canUseAI = session.permissions.includes("assistant:use");
+  const scope = consoleMenuScope(session);
   return (
-    <section className="console-home">
-      {active && (
-        <>
-          <header>
+    <section className={home ? "console-home" : "ai-route"}>
+      <WorkspacePanel visible={home} className="console-home-main">
+        {home && active && catalog && (
+          <>
             <h1>{t("navigation:shortcuts")}</h1>
-            {ai && !catalog.shortcuts.includes(ai) && (
-              <Link
-                to={ai.to}
-                className={buttonVariants({ variant: "outline" })}
-              >
-                <Sparkles aria-hidden />
-                {ai.label}
-              </Link>
+            {catalog.error && (
+              <ErrorBanner
+                error={catalog.error}
+                onRetry={() => void catalog.retry()}
+              />
             )}
-          </header>
-          {catalog.error && (
-            <ErrorBanner
-              error={catalog.error}
-              onRetry={() => void catalog.retry()}
-            />
-          )}
-          {catalog.loading ? (
-            <Loading />
-          ) : catalog.shortcuts.length ? (
-            <ShortcutLinks shortcuts={catalog.shortcuts} />
-          ) : (
-            !catalog.error && (
-              <Empty role="status">
-                <EmptyDescription>
-                  {t("navigation:noWorkspaceMenus")}
-                </EmptyDescription>
-              </Empty>
-            )
-          )}
-        </>
+            {catalog.loading ? (
+              <Loading />
+            ) : catalog.shortcuts.length ? (
+              <ShortcutLinks shortcuts={catalog.shortcuts} />
+            ) : (
+              !catalog.error && (
+                <Empty role="status">
+                  <EmptyDescription>
+                    {t("navigation:noWorkspaceMenus")}
+                  </EmptyDescription>
+                </Empty>
+              )
+            )}
+          </>
+        )}
+        {catalog && <Dashboard key={scope} canUseAI={canUseAI} />}
+      </WorkspacePanel>
+      {(!home || canUseAI) && (
+        <Suspense fallback={<Loading />}>
+          <AiPage key={scope} embedded={home} />
+        </Suspense>
       )}
-      <Dashboard
-        key={consoleMenuScope(session)}
-        canUseAI={session.permissions.includes("assistant:use")}
-      />
     </section>
   );
 }

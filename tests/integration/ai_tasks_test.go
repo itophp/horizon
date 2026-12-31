@@ -85,6 +85,7 @@ func taskTestModel(t *testing.T, owner iamClient, projectID int64, device string
 			return
 		}
 		var source, question string
+		var cancellation map[string]any
 		for _, msg := range req.Messages {
 			if strings.Contains(msg.Content, "TestOnly!2026Secure") {
 				t.Error("password reached model")
@@ -118,8 +119,10 @@ func taskTestModel(t *testing.T, owner iamClient, projectID int64, device string
 			var result struct {
 				InvocationID, Status, ErrorCode string
 				Data                            struct {
-					Status string
-					Items  []map[string]any
+					Status          string
+					Items           []map[string]any
+					RunID, Revision int64
+					CanCancel       bool
 				}
 			}
 			if json.Unmarshal([]byte(msg.Content), &result) != nil || result.InvocationID == "" {
@@ -131,7 +134,18 @@ func taskTestModel(t *testing.T, owner iamClient, projectID int64, device string
 				return
 			}
 			if result.Data.Status == "waiting" {
+				if strings.HasPrefix(question, "Cancel task ") {
+					if !result.Data.CanCancel || len(result.Data.Items) != 1 || result.Data.Items[0]["canAct"] != false || result.Data.Items[0]["ref"] != nil {
+						t.Error("task cancellation must not grant a human handoff or decision")
+					}
+					cancellation = map[string]any{"runId": result.Data.RunID, "revision": result.Data.Revision}
+					continue
+				}
 				taskTestReply(t, w, req, "", nil, "请在登录后的工作台处理。")
+				return
+			}
+			if result.Data.Status == "cancelled" {
+				taskTestReply(t, w, req, "", nil, "已取消。")
 				return
 			}
 			if len(result.Data.Items) > 0 {
@@ -139,6 +153,14 @@ func taskTestModel(t *testing.T, owner iamClient, projectID int64, device string
 			}
 		}
 		switch {
+		case cancellation != nil:
+			taskTestReply(t, w, req, "ai.task.cancel", cancellation, "")
+		case strings.HasPrefix(question, "Cancel task "):
+			var runID int64
+			if _, err := fmt.Sscanf(question, "Cancel task %d", &runID); err != nil {
+				t.Error(err)
+			}
+			taskTestReply(t, w, req, "ai.task.get", map[string]any{"runId": runID}, "")
 		case strings.Contains(question, "设备"):
 			taskTestReply(t, w, req, "ai.task.request", map[string]any{"kind": "device_sign_out", "deviceId": device}, "")
 		case strings.Contains(question, "复核"):
@@ -380,6 +402,16 @@ func TestAITaskDeviceProofCancellationAndExpiry(t *testing.T) {
 	}
 	checkIAMInvocation(t, cancel(cancelled))
 	failedTaskAction(t, signOut(cancelled, target, 1), "conflict")
+	agentCancelled := startTestTask(t, owner, "agent-cancel", "取消退出设备")
+	request := owner.request(t, "POST", "/api/ai/runs", map[string]any{
+		"sessionId": "cancel-from-agent", "question": fmt.Sprintf("Cancel task %d", agentCancelled.RunID),
+	}, true)
+	checkStatus(t, request, http.StatusCreated)
+	if decodeBody[genai.AIRun](t, request).Answer != "已取消。" || taskTestGet(t, owner, agentCancelled.RunID).Status != "cancelled" {
+		t.Fatal("the assistant did not cancel the owner's waiting task")
+	}
+	failedTaskAction(t, cancel(agentCancelled), "conflict")
+	failedTaskAction(t, signOut(agentCancelled, target, 1), "conflict")
 	expired := startTestTask(t, owner, "expire", "退出设备但超时")
 	if _, err := pool.Exec(t.Context(), "UPDATE ai_task_waits SET expires_at=now()-interval '1 minute' WHERE run_id=$1", expired.RunID); err != nil {
 		t.Fatal(err)
@@ -389,7 +421,7 @@ func TestAITaskDeviceProofCancellationAndExpiry(t *testing.T) {
 	}
 	failedTaskAction(t, cancel(expired), "conflict")
 	failedTaskAction(t, signOut(expired, target, 1), "conflict")
-	for _, row := range []taskTestCard{expired, cancelled} {
+	for _, row := range []taskTestCard{expired, cancelled, agentCancelled} {
 		reply := owner.request(t, "POST", "/api/ai/runs/"+itoa(row.RunID)+"/continue-after-approvals", nil, true)
 		checkStatus(t, reply, 200)
 		if decodeBody[genai.AIApprovalContinuation](t, reply).Run != nil || continued.Load() != 0 {

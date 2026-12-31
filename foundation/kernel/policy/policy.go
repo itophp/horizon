@@ -14,12 +14,9 @@ type Decision struct {
 
 // Admit applies permission, risk and origin rules.
 //
-// A human clicking a button has already given an explicit instruction, so a high
-// risk capability runs directly. An agent, workflow, event or external API call
-// has no such implicit consent and must stop for confirmation. Critical
-// capabilities are never reachable by automation, and even a human call needs a
-// second approver. An already approved resumption is trusted because the
-// approval store re-checked the requester's authority before calling back in.
+// Human and Agent invocations share the business decision. A secure form
+// collects credentials outside the model. It never replaces a second approver.
+// System triggers and non-Agent adapters retain their own execution policy.
 func Admit(def contracts.Definition, caller contracts.Caller, origin contracts.Origin) Decision {
 	if !caller.Allowed(def.Authority()) {
 		return Decision{Code: "forbidden"}
@@ -33,7 +30,8 @@ func Admit(def contracts.Definition, caller contracts.Caller, origin contracts.O
 	if origin == contracts.OriginAnonymous && (!def.AllowsAnonymous() || def.Risk != contracts.RiskLow || def.Approval != contracts.ApprovalAuto) {
 		return Decision{Code: "forbidden"}
 	}
-	automated := origin == contracts.OriginCapability || origin == contracts.OriginAgent || origin == contracts.OriginWorkflow || origin == contracts.OriginEvent || origin == contracts.OriginAPI || origin == contracts.OriginAutomation
+	origin = def.BusinessOrigin(origin)
+	automated := caller.Machine || origin == contracts.OriginCapability || origin == contracts.OriginWorkflow || origin == contracts.OriginEvent || origin == contracts.OriginAPI || origin == contracts.OriginAutomation
 
 	if def.Risk == contracts.RiskCritical {
 		if automated {

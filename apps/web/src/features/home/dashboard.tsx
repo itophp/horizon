@@ -11,7 +11,7 @@ import {
   SuccessNotice,
 } from "@/components/shared/feedback";
 import { useHomeLayout, useSaveHome, type HomeSlot } from "./api";
-import { HomeAssistant } from "./home-assistant";
+import { LayoutSuggestion } from "./layout-suggestion";
 import { LayoutEditor, ProposalChanges } from "./layout-editor";
 import { WidgetGrid } from "./widget";
 import "./home.css";
@@ -83,22 +83,22 @@ export function Dashboard({ canUseAI }: { canUseAI: boolean }) {
   }
 
   return (
-    <>
-      {canUseAI && (
-        <HomeAssistant
-          layout={layout}
-          disabled={!!draft || busy}
-          onPropose={(items) => edit(items, "assistant")}
-        />
-      )}
-      <section
-        className="protocol-layout protocol-stack home-dashboard"
-        aria-label={t("navigation:dashboard.title")}
-      >
-        <div className="home-section-bar">
-          <h2 ref={heading} tabIndex={-1}>
-            {t("navigation:dashboard.title")}
-          </h2>
+    <section
+      className="protocol-layout protocol-stack home-dashboard"
+      aria-label={t("navigation:dashboard.title")}
+    >
+      <div className="home-section-bar">
+        <h2 ref={heading} tabIndex={-1}>
+          {t("navigation:dashboard.title")}
+        </h2>
+        <div className="home-controls">
+          {canUseAI && (
+            <LayoutSuggestion
+              layout={layout}
+              disabled={!!draft || busy}
+              onPropose={(items) => edit(items, "assistant")}
+            />
+          )}
           {layout && !draft && layout.widgets.length > 0 && (
             <Button
               type="button"
@@ -110,7 +110,7 @@ export function Dashboard({ canUseAI }: { canUseAI: boolean }) {
             </Button>
           )}
           {layout && preview && (
-            <div className="home-controls">
+            <>
               <Button
                 type="button"
                 variant="ghost"
@@ -128,54 +128,51 @@ export function Dashboard({ canUseAI }: { canUseAI: boolean }) {
                     : "navigation:dashboard.save",
                 )}
               </Button>
-            </div>
+            </>
           )}
         </div>
-        {query.error && (
-          <ErrorBanner
-            error={query.error}
-            onRetry={() => void query.refetch()}
-          />
-        )}
-        {query.isPending && <Loading />}
-        {save.isSuccess && (
-          <SuccessNotice
-            message={t("navigation:dashboard.saved")}
-            onClose={save.reset}
-          />
-        )}
-        {layout && stale && !busy && (
-          <Alert variant="destructive" className="home-conflict">
-            <AlertTriangle aria-hidden />
-            <span>{t("navigation:dashboard.conflict")}</span>
-            <Button type="button" variant="outline" onClick={cancel}>
-              <RefreshCw aria-hidden />
-              {t("navigation:dashboard.discard")}
-            </Button>
-          </Alert>
-        )}
-        {layout && preview && (
-          <>
-            {save.error && <ErrorBanner error={save.error} />}
-            {proposal && !dirty ? (
-              <p role="status">{t("navigation:dashboard.unchanged")}</p>
-            ) : proposal ? (
-              <ProposalChanges layout={layout} items={preview.items} />
-            ) : (
-              <LayoutEditor
-                layout={layout}
-                items={preview.items}
-                busy={busy}
-                onChange={(items) => edit(items, "manual")}
-              />
-            )}
-            <h3>{t("navigation:dashboard.preview")}</h3>
-          </>
-        )}
-        {layout && (
-          <WidgetGrid layout={layout} items={preview?.items ?? layout.items} />
-        )}
-      </section>
-    </>
+      </div>
+      {query.error && (
+        <ErrorBanner error={query.error} onRetry={() => void query.refetch()} />
+      )}
+      {query.isPending && <Loading />}
+      {save.isSuccess && (
+        <SuccessNotice
+          message={t("navigation:dashboard.saved")}
+          onClose={save.reset}
+        />
+      )}
+      {layout && stale && !busy && (
+        <Alert variant="destructive" className="home-conflict">
+          <AlertTriangle aria-hidden />
+          <span>{t("navigation:dashboard.conflict")}</span>
+          <Button type="button" variant="outline" onClick={cancel}>
+            <RefreshCw aria-hidden />
+            {t("navigation:dashboard.discard")}
+          </Button>
+        </Alert>
+      )}
+      {layout && preview && (
+        <>
+          {save.error && <ErrorBanner error={save.error} />}
+          {proposal && !dirty ? (
+            <p role="status">{t("navigation:dashboard.unchanged")}</p>
+          ) : proposal ? (
+            <ProposalChanges layout={layout} items={preview.items} />
+          ) : (
+            <LayoutEditor
+              layout={layout}
+              items={preview.items}
+              busy={busy}
+              onChange={(items) => edit(items, "manual")}
+            />
+          )}
+          <h3>{t("navigation:dashboard.preview")}</h3>
+        </>
+      )}
+      {layout && (
+        <WidgetGrid layout={layout} items={preview?.items ?? layout.items} />
+      )}
+    </section>
   );
 }

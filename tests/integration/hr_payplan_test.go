@@ -76,9 +76,7 @@ func TestHRPayPlan(t *testing.T) {
 	if others["total"] != float64(0) {
 		t.Fatalf("unauthorized plan count %v", others["total"])
 	}
-	if _, err := f.callWith(t, f.root, "hr.payPlan.options", q, "plan-agent", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatalf("agent reached plan selection: %v", err)
-	}
+	f.requireSameRead(t, f.root, "hr.payPlan.options", q)
 	job := parseID(f.run(t, "hr.job.create", hrObj{"code": "OP", "name": "Operator"}))
 	d := planPayload(payer, "2025-02-01", "monthly")
 	d["baseVersion"], d["departmentId"], d["jobId"] = 1, f.production, job
@@ -91,8 +89,10 @@ func TestHRPayPlan(t *testing.T) {
 	d["cost"] = "New department"
 	proposal := hrObj{"definition": d, "token": trial["token"]}
 	fail(f.root, "request", proposal, "invalid")
-	proposal["token"] = f.run(t, "hr.payPlan.preview", hrObj{"definition": d})["token"]
-	id := f.run(t, "hr.payPlan.request", proposal)["id"]
+	proposal["token"] = f.requireSameRead(t, f.root, "hr.payPlan.preview", hrObj{"definition": d})["token"]
+	requested, err := f.callWith(t, f.root, "hr.payPlan.request", proposal, "pay-plan-request", c.OriginAgent)
+	succeeded(t, requested, err)
+	id := decodePayload[hrObj](t, requested.Data)["id"]
 	fail(f.root, "request", proposal, "invalid")
 	review := hrObj{"id": id, "revision": 1, "approve": true, "note": "Reviewed"}
 	fail(f.root, "review", review, "forbidden")

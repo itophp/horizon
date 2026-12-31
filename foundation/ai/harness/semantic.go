@@ -62,7 +62,7 @@ func (s *Service) authorityStamp(ctx context.Context) (string, error) {
 
 func (s *Service) refreshAuthority(ctx context.Context, principal *identity.Principal) (*identity.Principal, error) {
 	if principal.TokenHash != "" {
-		return s.Core.Identity.PrincipalForSessionInvocation(ctx, principal, false)
+		return s.Core.Identity.PrincipalForSessionInvocation(ctx, principal, true)
 	}
 	return s.Core.Identity.RefreshTaskPrincipal(ctx, principal)
 }

@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/app/providers/theme";
 import type { SessionProfile } from "@/api/generated/models";
 import { AuthBoundary, RequireSession } from "./session-boundary";
 import { FederationCallbackPage } from "./federation-callback";
+import { rememberLinkApproval } from "./link-approval";
 
 const profile: SessionProfile = {
   tenantId: "tenant-a",
@@ -25,13 +26,17 @@ const profile: SessionProfile = {
 const externalIdentityLinkUrl =
   "/api/capabilities/identity.externalIdentity.link";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
 
 async function setup(
   signedIn: boolean,
   result: object,
   status = 200,
   protocol: "oidc" | "saml" = "oidc",
+  linkCard?: object,
 ) {
   await changeLanguage("en");
   const calls: { url: string; init?: RequestInit }[] = [];
@@ -54,7 +59,12 @@ async function setup(
         if ("profile" in result && status === 200) authenticated = true;
         return Response.json(result, { status });
       }
-      if (url === externalIdentityLinkUrl)
+      if (url === "/api/capabilities/approvals")
+        return Response.json(linkCard ? [linkCard] : []);
+      if (
+        url === externalIdentityLinkUrl ||
+        url === "/api/capabilities/approvals/17/decisions"
+      )
         return Response.json({
           status: "succeeded",
           data: { linked: true, reviewRequired: false },
@@ -153,6 +163,87 @@ it("requires the current account password before sending a verified external pro
   expect(new Headers(invocation?.init?.headers).get("X-CSRF-Token")).toBe(
     "new-csrf",
   );
+  client.clear();
+});
+
+it.each(["oidc", "saml"] as const)(
+  "resumes a protected %s link through the original session's pending card",
+  async (protocol) => {
+    rememberLinkApproval(17);
+    const proof = "e".repeat(64);
+    const { calls, client, user } = await setup(
+      true,
+      { linkProof: proof },
+      200,
+      protocol,
+      {
+        id: 17,
+        status: "pending",
+        mine: true,
+        capability: "identity.externalIdentity.link",
+        secureFields: ["proof", "password"],
+      },
+    );
+    await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
+    await user.type(
+      await screen.findByLabelText("Password", { exact: true }),
+      "FixtureOnly2026",
+    );
+    expect(screen.queryByDisplayValue(proof)).toBeNull();
+    expect(calls.some(({ url }) => url.endsWith("/decisions"))).toBe(false);
+    await user.click(
+      screen.getByRole("button", { name: "Verify password and link" }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The external identity is now linked",
+    );
+    const decisions = calls.filter(({ url }) => url.endsWith("/decisions"));
+    expect(decisions).toHaveLength(1);
+    expect(JSON.parse(String(decisions[0].init?.body))).toEqual({
+      approve: true,
+      note: "",
+      secureInput: { proof, password: "FixtureOnly2026" },
+    });
+    expect(calls.some(({ url }) => url === externalIdentityLinkUrl)).toBe(
+      false,
+    );
+    expect(
+      JSON.stringify([
+        sessionStorage,
+        client
+          .getQueryCache()
+          .getAll()
+          .map((q) => q.state.data),
+      ]),
+    ).not.toContain(proof);
+    client.clear();
+  },
+);
+
+it("does not redirect an expired approval into a direct link", async () => {
+  rememberLinkApproval(17);
+  const { calls, client, user } = await setup(true, {
+    linkProof: "e".repeat(64),
+  });
+  await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
+  await user.type(
+    await screen.findByLabelText("Password", { exact: true }),
+    "FixtureOnly2026",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Verify password and link" }),
+  );
+  await waitFor(() =>
+    expect(calls.some(({ url }) => url === "/api/capabilities/approvals")).toBe(
+      true,
+    ),
+  );
+  expect(
+    calls.some(
+      ({ url }) =>
+        url === externalIdentityLinkUrl || url.endsWith("/decisions"),
+    ),
+  ).toBe(false);
   client.clear();
 });
 

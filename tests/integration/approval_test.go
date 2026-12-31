@@ -6,7 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -75,9 +78,7 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	branch["nodes"] = append(branch["nodes"].([]any), map[string]any{
 		"selector": "multi_account", "mode": "sequential", "members": []any{map[string]any{"selector": "account", "accountId": 205}},
 	})
-	if _, err := h.call(t, h.root, "approval.template.suggest", map[string]any{"design": design, "locale": "en", "sourceText": "test"}); contracts.Code(err) != "forbidden" {
-		t.Fatalf("missing editor runtime must be refused: %v", err)
-	}
+	verifyDirectSuggestion(t, h, design)
 	h.ok(t, h.root, "approval.template.references", map[string]any{"source": "accounts", "search": "", "ids": []any{h.root.id}})
 	create := map[string]any{"design": design, "requestId": "create-01"}
 	for range 2 {
@@ -321,4 +322,43 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	if _, err = h.pool.Exec(ctx, insert); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func verifyDirectSuggestion(t *testing.T, h *projectHarness, design map[string]any) {
+	t.Helper()
+	// Echo only the aliased design actually sent to the local model.
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Messages []struct{ Content string } }
+		var input struct{ Design map[string]any }
+		if json.NewDecoder(r.Body).Decode(&req) != nil || len(req.Messages) != 2 ||
+			json.Unmarshal([]byte(req.Messages[1].Content), &input) != nil || input.Design == nil {
+			t.Error("invalid approval suggestion request")
+			http.Error(w, "request", 400)
+			return
+		}
+		reply, err := json.Marshal(map[string]any{"design": input.Design, "unresolved": []string{}})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err = json.NewEncoder(w).Encode(map[string]any{"id": "test", "choices": []any{map[string]any{
+			"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": string(reply)},
+		}}}); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer model.Close()
+	changes := aiConfigChanges(t, map[string]any{"assistant.enabled": true, "agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "synthetic-local-model"})
+	h.ok(t, h.root, "ai.config.save", decodePayload[map[string]any](t, map[string]any{"baseRevision": 0, "changes": changes}))
+	const action = "approval.template.suggest"
+	in := map[string]any{"design": design, "locale": "en", "sourceText": "test"}
+	human := h.ok(t, h.root, action, in)
+	agent, err := h.callWith(t, h.root, action, in, "", contracts.OriginAgent)
+	succeeded(t, agent, err)
+	if !reflect.DeepEqual(decodePayload[map[string]any](t, human.Data), decodePayload[map[string]any](t, agent.Data)) {
+		t.Fatal("suggestions differed by channel")
+	}
+	result, err := h.callWith(t, h.root, action, in, "", contracts.OriginAPI)
+	rejected(t, result, err, "forbidden")
 }

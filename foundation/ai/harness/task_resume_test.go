@@ -1,12 +1,36 @@
 package harness
 
 import (
+	"strings"
 	"testing"
 
 	"horizon/foundation/ai/tools"
 	"horizon/foundation/kernel/audit"
 	"horizon/foundation/kernel/capability/contracts"
 )
+
+func TestApprovalContinuationDoesNotReplaySecureDelivery(t *testing.T) {
+	definition := contracts.Definition{
+		Name: "fixture.credential.issue", Version: "1.0.0",
+		Loggable: []string{"name"}, Input: contracts.Object(map[string]*contracts.Schema{"name": contracts.Text()}),
+		Output: contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 100), "secret": contracts.Text()}),
+	}
+	call := audit.Invocation{
+		Capability: definition.Name, Version: definition.Version, InvocationID: "issued-once", Status: "succeeded",
+		Input: []byte(`{"name":"exchange-input"}`), Result: []byte(`{"data":{"id":17,"secret":"private-value"}}`),
+	}
+	if publicRecordID(definition, call) != 0 {
+		t.Fatal("secure delivery became a continuation dependency")
+	}
+	message, err := approvalContinuationMessage("Issue a credential", []audit.Invocation{call}, []contracts.Definition{definition}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(message.Content, "issued-once") || !strings.Contains(message.Content, "succeeded") ||
+		strings.Contains(message.Content, "exchange-input") || strings.Contains(message.Content, "private-value") || strings.Contains(message.Content, "recordId") {
+		t.Fatal("continuation lost the receipt or replayed a secure delivery")
+	}
+}
 
 func TestPartialTaskUsesOnlyConfirmedDependencies(t *testing.T) {
 	read := contracts.Definition{Name: "sample.get", Version: "1.0.0", ReadOnly: true, Entity: "sample",
@@ -81,6 +105,16 @@ func TestOnlyPublicReceiptIDsMayBecomeDependencies(t *testing.T) {
 		t.Fatal("used a protected result")
 	}
 	d.Output.Confidential = false
+	d.Output.BusinessData = true
+	if publicRecordID(d, receipt) != 0 {
+		t.Fatal("used a protected business result")
+	}
+	d.Output.BusinessData = false
+	d.Output.Properties["id"].BusinessData = true
+	if publicRecordID(d, receipt) != 0 {
+		t.Fatal("used a protected business field")
+	}
+	d.Output.Properties["id"].BusinessData = false
 	for _, raw := range []string{`{"data":{"id":"19"}}`, `{"data":{"id":-1}}`, `{"id":19}`, "null"} {
 		if publicRecordID(d, audit.Invocation{Result: []byte(raw)}) != 0 {
 			t.Fatal("used an unproven record")

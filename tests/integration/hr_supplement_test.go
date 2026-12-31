@@ -162,7 +162,12 @@ func TestHROnboardingSupplementLifecycle(t *testing.T) {
 	id := created["id"]
 	issue := hrObj{"id": id, "revision": created["revision"], "supplementToken": old}
 	outsider := f.account(t, "supplement-outsider", "hr.onboarding.list")
-	res, err := f.call(t, outsider, hrSupplementLink, issue)
+	// A one-use guest credential must never come from a model.
+	res, err := f.callWith(t, f.root, hrSupplementLink, issue, "model-supplement-token", c.OriginAgent)
+	rejected(t, res, err, "secure_exchange_required")
+	res, err = f.callWith(t, f.root, "hr.onboarding.create", hrObj{"profile": f.profile(), "supplementToken": old}, "model-intake-token", c.OriginAgent)
+	rejected(t, res, err, "secure_exchange_required")
+	res, err = f.call(t, outsider, hrSupplementLink, issue)
 	rejected(t, res, err, "forbidden")
 	mismatch := f.root
 	mismatch.ctx = identity.WithInteractiveTenant(mismatch.ctx, "tenant-b")

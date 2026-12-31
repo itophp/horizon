@@ -102,13 +102,16 @@ func TestMemoryReplayIsTenantScopedAndIdempotent(t *testing.T) {
 	}
 	request := gateway.Request{Name: "memory.ingestion.replay", Version: "1.0.0", Origin: contracts.OriginAgent,
 		Input: contracts.Input{"eventId": "replay-me"}, IdempotencyKey: "agent-replay"}
-	if result, err := h.gw.Invoke(h.root.ctx, request); err != nil || result.Status != contracts.StatusAwaitingApproval {
-		t.Fatalf("Agent replay should await approval: %+v, %v", result, err)
+	if result, err := h.gw.Invoke(h.root.ctx, request); err != nil || result.Status != contracts.StatusSucceeded || result.Data.(map[string]any)["queued"] != true {
+		t.Fatalf("Agent replay should requeue a permitted event: %+v, %v", result, err)
 	}
 	if _, err = h.call(t, h.root, "memory.ingestion.replay", map[string]any{"eventId": "foreign"}); err == nil {
 		t.Fatal("unknown or cross-tenant event replayed")
 	}
 	if _, err = h.call(t, h.root, "memory.ingestion.failures", map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+	if err = consumer.Once(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = h.call(t, h.root, "memory.ingestion.replay", map[string]any{"eventId": "replay-me"}); err != nil {
@@ -147,10 +150,10 @@ func TestMemoryReplayRangeIsBoundedTenantScopedAndTransactional(t *testing.T) {
 	if _, err = h.call(t, reader, "memory.ingestion.replay_range", input); err == nil {
 		t.Fatal("unprivileged replay succeeded")
 	}
-	if _, err = h.callWith(t, h.root, "memory.ingestion.replay_range", input, "range-agent", contracts.OriginAgent); err == nil {
-		t.Fatal("agent replay succeeded")
+	if _, err = h.callWith(t, reader, "memory.ingestion.replay_range", input, "range-forbidden", contracts.OriginAgent); err == nil {
+		t.Fatal("agent replay succeeded without authority")
 	}
-	result, err := h.call(t, h.root, "memory.ingestion.replay_range", input)
+	result, err := h.callWith(t, h.root, "memory.ingestion.replay_range", input, "range-agent", contracts.OriginAgent)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -73,8 +73,13 @@ func TestPersonalMemoryGatewayIsolationAndLifecycle(t *testing.T) {
 	if _, err = h.call(t, noPermission, "memory.item.list", map[string]any{}); err == nil {
 		t.Fatal("read without permission succeeded")
 	}
-	if _, err = h.callWith(t, h.root, "memory.item.get", map[string]any{"id": id}, "", contracts.OriginAgent); err == nil {
-		t.Fatal("raw model access bypassed the context builder")
+	if result, err := h.callWith(t, h.root, "memory.item.get", map[string]any{"id": id}, "", contracts.OriginAgent); err != nil || result.Data.(map[string]any)["summary"] != "Private preference" {
+		t.Fatalf("owner's explicit agent read failed: %v", err)
+	}
+	for _, actor := range []projectActor{other, noPermission} {
+		if _, err := h.callWith(t, actor, "memory.item.get", map[string]any{"id": id}, "", contracts.OriginAgent); err == nil {
+			t.Fatal("agent read someone else's private memory")
+		}
 	}
 	for _, origin := range []contracts.Origin{contracts.OriginAgent, contracts.OriginWorkflow} {
 		if _, err = h.callWith(t, h.root, "memory.item.correct", map[string]any{"id": id, "version": version, "title": "Invalid", "summary": "Automated", "confirmed": true}, "automated-"+string(origin), origin); err == nil {

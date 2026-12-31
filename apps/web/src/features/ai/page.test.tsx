@@ -22,8 +22,16 @@ import { changeLanguage, i18n } from "@/i18n";
 import { ApiError } from "@/api/client/request";
 import type { AIRun, CapabilityApproval } from "@/api/generated/models";
 import { WorkspaceHost } from "@/features/application-runtime/workspace";
+import { HomePage } from "@/features/identity/home";
 import { ApprovalResultMessages } from "./approval-results";
 import { AiPage } from "./page";
+import { AutomationView } from "./automation-view";
+import { frontendExtensions } from "@/app/plugins/builtins";
+
+vi.mock("@/features/application-runtime/page", () => ({
+  ApplicationPage: ({ pageId }: { pageId: string }) =>
+    pageId === "automation.list" ? <h1>Automation management</h1> : null,
+}));
 
 const api = vi.hoisted(() => ({
   status: vi.fn(),
@@ -61,6 +69,21 @@ vi.mock("@/api/generated/baseline", async (original) => ({
 
 vi.mock("@/api/client/ai-stream", () => ({
   streamAIRun: (...args: unknown[]) => api.stream(...args),
+}));
+
+vi.mock("@/features/identity/console-menus", () => ({
+  useMenuCatalog: () => ({
+    routes: [],
+    links: [{ to: "/ai", label: "AI workbench" }],
+    shortcuts: [],
+  }),
+}));
+vi.mock("@/features/home/api", () => ({
+  useHomeLayout: () => ({ isPending: true }),
+  useSaveHome: () => ({ isPending: false }),
+}));
+vi.mock("@/features/assistant/provider", () => ({
+  useAssistant: () => ({ ready: false, configured: false }),
 }));
 
 vi.mock("@/features/identity/auth", () => ({
@@ -153,10 +176,7 @@ function show(path = "/ai", captureLocation = false) {
           {captureLocation && <SessionLocation />}
           <Routes>
             <Route path="/ai" element={<AiPage />} />
-            <Route
-              path="/ai/automation"
-              element={<h1>Automation management</h1>}
-            />
+            <Route path="/ai/automation" element={<AutomationView />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -250,6 +270,221 @@ beforeEach(async () => {
       replayed: false,
     },
   });
+});
+
+function showHome(path = "/home") {
+  const client = new QueryClient();
+  const router = createMemoryRouter(
+    [
+      {
+        element: <WorkspaceHost />,
+        children: ["/home", "/ai"].map((path) => ({
+          path,
+          element: <HomePage />,
+          handle: { keepMounted: true, workspaceKey: "workbench" },
+        })),
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+it("shares a single live workbench between home and the full route without the browser assistant or a loaded layout", async () => {
+  const user = userEvent.setup();
+  let finish!: (value: AIRun) => void;
+  api.stream.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const router = showHome("/home?refresh=1");
+  const composer = await screen.findByRole("textbox", {
+    name: "Ask the agent",
+  });
+  expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  expect(screen.getByRole("combobox", { name: "Agent" })).toHaveTextContent(
+    "Review Agent",
+  );
+  expect(screen.getByRole("heading", { name: "AI chat" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "New chat" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add attachment" })).toBeVisible();
+  expect(screen.queryByRole("complementary", { name: "Tasks" })).toBeNull();
+  expect(
+    screen.queryByRole("heading", { name: "Waiting for confirmation" }),
+  ).toBeNull();
+  expect(api.conversations).not.toHaveBeenCalled();
+  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Background jobs" })).toBeNull();
+  await user.type(composer, "Check my tasks");
+  fireEvent.keyDown(composer, {
+    key: "Enter",
+    isComposing: true,
+    keyCode: 229,
+  });
+  expect(api.stream).not.toHaveBeenCalled();
+  await user.keyboard("{Enter}");
+  const query = new URLSearchParams(router.state.location.search);
+  const sessionId = query.get("session");
+  expect(sessionId).toBeTruthy();
+  expect(query.get("refresh")).toBe("1");
+  expect(api.stream).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      sessionId,
+      agentRef: "review@2",
+      page: { route: "/home" },
+    }),
+    expect.anything(),
+  );
+  expect(api.conversations).not.toHaveBeenCalled();
+  const expand = screen.getByRole("link", { name: "Expand AI workbench" });
+  expect(expand).toHaveAttribute("href", `/ai?session=${sessionId}`);
+  await user.click(expand);
+  expect(
+    await screen.findByRole("button", { name: "Background jobs" }),
+  ).toBeVisible();
+  expect(screen.getByRole("complementary", { name: "Tasks" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "New task" })).toBeVisible();
+  expect(api.conversations).toHaveBeenCalled();
+  expect(screen.getByLabelText("Ask the agent")).toBe(composer);
+  expect(api.stream.mock.calls[0][1].signal.aborted).toBe(false);
+  await act(async () =>
+    finish({ ...run, status: "completed", invocations: [] }),
+  );
+  expect(await screen.findByText(run.answer)).toBeVisible();
+  await user.type(composer, "Follow up");
+  await act(async () => {
+    await router.navigate("/home");
+  });
+  expect(screen.getByLabelText("Ask the agent")).toBe(composer);
+  expect(composer).toHaveValue("Follow up");
+  expect(screen.queryByRole("complementary", { name: "Tasks" })).toBeNull();
+  expect(screen.getByText(run.answer)).toBeVisible();
+  expect(api.stream).toHaveBeenCalledOnce();
+});
+
+it("selects a saved task in the full workbench and stops its follow-up back on home", async () => {
+  api.conversations.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        sessionId: "prior",
+        title: "Saved conversation",
+        messageCount: 2,
+        updatedAt: run.createdAt,
+        archived: false,
+      },
+    ],
+  });
+  let finish!: (value: AIRun) => void;
+  api.stream.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const router = showHome();
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("link", { name: "Expand AI workbench" }),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: /^Saved conversation/ }),
+  );
+  expect(router.state.location.pathname).toBe("/ai");
+  expect(router.state.location.search).toBe("?session=prior");
+  await act(async () => {
+    await router.navigate("/home");
+  });
+  expect(
+    screen.queryByRole("button", { name: /^Saved conversation/ }),
+  ).toBeNull();
+  await user.type(
+    screen.getByRole("textbox", { name: "Ask the agent" }),
+    "Continue{Enter}",
+  );
+  expect(api.stream.mock.calls[0][0].sessionId).toBe("prior");
+  await user.click(screen.getByRole("button", { name: "Stop waiting" }));
+  expect(api.stream.mock.calls[0][1].signal.aborted).toBe(true);
+  await act(async () => finish(run));
+  expect(screen.queryByText(run.answer)).toBeNull();
+});
+
+it("starts a new chat in the home panel and keeps the current approval in the conversation", async () => {
+  const user = userEvent.setup();
+  const router = showHome("/home?session=prior&refresh=1");
+  await user.click(await screen.findByRole("button", { name: "New chat" }));
+  const query = new URLSearchParams(router.state.location.search);
+  expect(router.state.location.pathname).toBe("/home");
+  expect(query.get("refresh")).toBe("1");
+  expect(query.get("session")).toBeTruthy();
+  expect(query.get("session")).not.toBe("prior");
+  await user.type(
+    screen.getByRole("textbox", { name: "Ask the agent" }),
+    "archive the record{Enter}",
+  );
+  expect(
+    await screen.findByRole("button", { name: "Confirm and run" }),
+  ).toBeVisible();
+  expect(api.stream.mock.calls[0][0].sessionId).toBe(query.get("session"));
+  expect(api.decide).not.toHaveBeenCalled();
+  expect(api.conversations).not.toHaveBeenCalled();
+  expect(
+    screen.queryByRole("heading", { name: "Waiting for confirmation" }),
+  ).toBeNull();
+});
+
+it("retains the selected draft through deep links, the task inbox and a plain home link", async () => {
+  const router = showHome();
+  const navigate = async (path: string) =>
+    act(async () => {
+      await router.navigate(path);
+    });
+  const textbox = () => screen.getByRole("textbox", { name: "Ask the agent" });
+  await screen.findByRole("textbox", { name: "Ask the agent" });
+  await navigate("/ai?session=one");
+  const first = textbox();
+  await userEvent.type(first, "Unsaved question");
+  await navigate("/ai?session=two");
+  expect(textbox()).not.toBe(first);
+  expect(textbox()).toHaveValue("");
+  api.invoke.mockResolvedValueOnce(receipt({ items: [] }));
+  await navigate("/ai?view=tasks");
+  expect(screen.queryByRole("textbox", { name: "Ask the agent" })).toBeNull();
+  await navigate("/ai?session=one");
+  await navigate("/home");
+  expect(textbox()).toBe(first);
+  expect(textbox()).toHaveValue("Unsaved question");
+});
+
+it("keeps the dashboard available without sending workbench requests for a member without the grant", () => {
+  api.permissions = [];
+  showHome();
+  expect(screen.getByText("My widgets")).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(api.status).not.toHaveBeenCalled();
+  expect(api.conversations).not.toHaveBeenCalled();
+  expect(api.runs).not.toHaveBeenCalled();
+});
+
+it("does not load tasks or approvals on home when the workbench is disabled", async () => {
+  api.status.mockResolvedValue({
+    status: 200,
+    data: { enabled: false, configured: true },
+  });
+  showHome();
+  await waitFor(() => expect(api.status).toHaveBeenCalledOnce());
+  expect(screen.getByText("My widgets")).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(api.conversations).not.toHaveBeenCalled();
+  expect(api.runs).not.toHaveBeenCalled();
+  expect(api.approvals).not.toHaveBeenCalled();
 });
 
 it("shows the Agent picker when the tenant has no published Agents", async () => {
@@ -627,6 +862,228 @@ it("submits the mailbox code through the task's secure form", async () => {
     await screen.findByText(/Mailbox saved. Connection verification failed/i),
   ).toBeVisible();
   expect(composer).not.toHaveValue("secure-test-code");
+});
+
+it.each([
+  { factor: "246810", key: "code" },
+  { factor: "a".repeat(32), key: "recoveryCode" },
+])(
+  "delivers new recovery codes outside the thread after verifying $key",
+  async ({ factor, key }) => {
+    const capability = "identity.mfa.renewRecoveryCodes";
+    const secureCard = {
+      ...card,
+      capability,
+      secureFields: ["password", "?code", "?recoveryCode", "$receive"],
+    };
+    const invocation = { ...run.invocations[0], capability };
+    api.run.mockResolvedValue({
+      status: 201,
+      data: { ...run, invocations: [invocation] },
+    });
+    api.runDetail.mockResolvedValue({
+      status: 200,
+      data: {
+        ...run,
+        status: "completed",
+        invocations: [{ ...invocation, status: "succeeded" }],
+      },
+    });
+    api.approvals.mockResolvedValue({ status: 200, data: [secureCard] });
+    api.decide.mockResolvedValue({
+      status: 200,
+      data: {
+        status: "succeeded",
+        data: { recoveryCodes: ["issued-once", "second-code"] },
+      },
+    });
+    const { client } = show();
+    const user = userEvent.setup();
+    await user.type(
+      await screen.findByLabelText("Ask the agent"),
+      "Renew recovery codes",
+    );
+    await user.click(screen.getByRole("button", { name: /^Send$/ }));
+    const password = await screen.findByLabelText("Password");
+    expect(password).toHaveAttribute("type", "password");
+    await user.type(password, "account-secret");
+    const receive = screen.getByRole("button", { name: "Run and receive" });
+    await user.click(receive);
+    expect(api.decide).not.toHaveBeenCalled();
+    await user.type(
+      screen.getByLabelText("Authenticator code or recovery code"),
+      factor,
+    );
+    api.approvals.mockResolvedValue({ status: 200, data: [] });
+    await user.click(receive);
+    expect(api.decide).toHaveBeenCalledExactlyOnceWith(5, {
+      approve: true,
+      note: "",
+      secureInput: { password: "account-secret", [key]: factor },
+    });
+    const output = await screen.findByText("issued-once");
+    expect(screen.getByRole("dialog")).toContainElement(output);
+    expect(screen.getByText("second-code")).toBeVisible();
+    const recorded = JSON.stringify([
+      client
+        .getQueryCache()
+        .getAll()
+        .map((entry) => entry.state.data),
+      client
+        .getMutationCache()
+        .getAll()
+        .map((entry) => entry.state),
+      api.run.mock.calls,
+      api.continueAfterApprovals.mock.calls,
+    ]);
+    for (const value of [
+      "issued-once",
+      "second-code",
+      "account-secret",
+      factor,
+    ])
+      expect(recorded).not.toContain(value);
+    await user.click(screen.getByRole("button", { name: "I have saved it" }));
+    expect(screen.queryByText("issued-once")).toBeNull();
+  },
+);
+
+it("lets the existing contact verification flow verify a password without an enrolled factor", async () => {
+  api.approvals.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...card,
+        capability: "identity.contact.start",
+        secureFields: ["password", "?code", "?recoveryCode"],
+      },
+    ],
+  });
+  show();
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByLabelText("Ask the agent"),
+    "Verify my email",
+  );
+  await user.click(screen.getByRole("button", { name: /^Send$/ }));
+  await user.type(await screen.findByLabelText("Password"), "fixture-password");
+  expect(
+    screen.getByLabelText(/Authenticator code or recovery code/),
+  ).not.toBeRequired();
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  await user.click(screen.getByRole("button", { name: "Submit and run" }));
+  expect(api.decide).toHaveBeenCalledExactlyOnceWith(5, {
+    approve: true,
+    note: "",
+    secureInput: { password: "fixture-password" },
+  });
+});
+
+it("sends the second account password without inventing optional factors", async () => {
+  api.approvals.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...card,
+        capability: "identity.loginAssociation.link",
+        secureFields: [
+          "password",
+          "?factor",
+          "secondaryPassword",
+          "?secondaryFactor",
+        ],
+      },
+    ],
+  });
+  show();
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByLabelText("Ask the agent"),
+    "Link the two accounts",
+  );
+  await user.click(screen.getByRole("button", { name: /^Send$/ }));
+  await user.type(await screen.findByLabelText("Password"), "one-test-only");
+  await user.type(
+    screen.getByLabelText("Second account password"),
+    "two-test-only",
+  );
+  await user.type(
+    screen.getByLabelText(/Second account authenticator/),
+    "135790",
+  );
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  await user.click(screen.getByRole("button", { name: "Submit and run" }));
+  expect(api.decide).toHaveBeenCalledExactlyOnceWith(5, {
+    approve: true,
+    note: "",
+    secureInput: {
+      password: "one-test-only",
+      secondaryPassword: "two-test-only",
+      secondaryFactor: "135790",
+    },
+  });
+});
+
+it("prepares an app-specific private value only on submission and delivers its receipt locally", async () => {
+  const capability = "example.browser.issue";
+  const key = capability + "@1.0.0";
+  const prepare = vi.fn(async () => ({
+    value: "browser-only",
+    render: (result: unknown) => (
+      <p>{(result as { receipt: string }).receipt}</p>
+    ),
+  }));
+  frontendExtensions.secureControls.set(key, {
+    field: "privateValue",
+    prepare,
+  });
+  try {
+    api.approvals.mockResolvedValue({
+      status: 200,
+      data: [
+        {
+          ...card,
+          capability,
+          secureFields: ["privateValue"],
+        },
+      ],
+    });
+    api.decide.mockResolvedValue({
+      status: 200,
+      data: { status: "succeeded", data: { receipt: "locally delivered" } },
+    });
+    const { client } = show();
+    const user = userEvent.setup();
+    await user.type(
+      await screen.findByLabelText("Ask the agent"),
+      "Create an access link",
+    );
+    await user.click(screen.getByRole("button", { name: /^Send$/ }));
+    const receive = await screen.findByRole("button", {
+      name: "Run and receive",
+    });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText(/privateValue/)).toBeNull();
+    api.approvals.mockResolvedValue({ status: 200, data: [] });
+    await user.click(receive);
+    expect(await screen.findByText("locally delivered")).toBeVisible();
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(api.decide).toHaveBeenCalledExactlyOnceWith(5, {
+      approve: true,
+      note: "",
+      secureInput: { privateValue: "browser-only" },
+    });
+    const cached = JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((item) => item.state.data),
+    );
+    expect(cached).not.toContain("browser-only");
+    expect(cached).not.toContain("locally delivered");
+  } finally {
+    frontendExtensions.secureControls.delete(key);
+  }
 });
 
 it("shows each approval result and then adds one Agent reply to the same turn", async () => {
@@ -1451,6 +1908,15 @@ it("shows no card if the recorded lookup is no longer authorized", async () => {
   ).not.toBeInTheDocument();
 });
 
+it("allows a task reader to open automation management without model access", async () => {
+  api.permissions = ["automation.task.list"];
+  show("/ai/automation");
+  expect(
+    await screen.findByRole("heading", { name: "Automation management" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("textbox", { name: "Ask the agent" })).toBeNull();
+});
+
 it("opens automation management on its own route from the workbench header", async () => {
   api.permissions = ["assistant:use", "automation.task.list"];
   show();
@@ -1902,6 +2368,76 @@ function receipt(data: unknown) {
   return { status: 200, data: { status: "succeeded", data } };
 }
 
+it("opens separate owner-only capability records for the lead and its specialist", async () => {
+  teamStatus();
+  api.permissions = ["assistant:use", "ai.usage.list", "ai.usage.get"];
+  api.runs.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...run,
+        collaboration: "workflow",
+        agent: "lead",
+        status: "completed",
+        invocations: [],
+      },
+    ],
+  });
+  api.invoke.mockImplementation(async (name) => {
+    if (name === "ai.usage.list") return receipt({ items: [] });
+    if (name !== "ai.team.get") throw Error(name);
+    return receipt({
+      runId: run.id,
+      status: "completed",
+      promptTokens: 1,
+      completionTokens: 1,
+      durationMs: 300,
+      items: [
+        {
+          id: 42,
+          agentRef: "facts@2",
+          name: "Research",
+          summary: "Verified facts",
+          status: "completed",
+          createdAt: run.createdAt,
+          durationMs: 100,
+          promptTokens: 1,
+          completionTokens: 1,
+          toolCalls: 1,
+          dependsOn: [],
+          canCancel: false,
+        },
+      ],
+    });
+  });
+  const user = userEvent.setup();
+  show("/ai?session=review");
+  const branch = (await screen.findByText("Verified facts")).closest("li")!;
+  const calls = () =>
+    api.invoke.mock.calls.filter(([name]) => name === "ai.usage.list");
+  expect(calls()).toHaveLength(0);
+  const buttons = screen.getAllByRole("button", { name: "Capability calls" });
+  expect(buttons).toHaveLength(2);
+  for (const [button, runRef, scene] of [
+    [buttons.find((item) => branch.contains(item))!, "branch:42", "specialist"],
+    [buttons.find((item) => !branch.contains(item))!, "ai:9", "workbench"],
+  ] as const) {
+    await user.click(button);
+    expect(
+      await screen.findByText(/No matching request is available/),
+    ).toBeVisible();
+    expect(calls().at(-1)?.[1].input).toMatchObject({
+      scope: "own",
+      origin: "workbench",
+      runRef,
+      scene,
+      from: run.createdAt,
+    });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  }
+});
+
 it("shows the current team and only allows stopping a cancellable branch", async () => {
   teamStatus();
   const user = userEvent.setup();
@@ -1972,6 +2508,7 @@ it("shows the current team and only allows stopping a cancellable branch", async
   });
   show("/ai?session=review");
   expect(await screen.findByText("Verified three records")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Capability calls" })).toBeNull();
   expect(screen.getByText("Depends on Research")).toBeVisible();
   expect(screen.getByText("No April records")).toBeVisible();
   expect(screen.getByText("1 cited receipt")).toBeVisible();

@@ -63,6 +63,21 @@ func (o principalOperation) proofPurpose(actor *Principal, operation string) str
 	return "identity.principal." + operation + ":" + contracts.Digest(input)
 }
 
+// Use the exact inputs covered by proofPurpose. For a workspace status
+// change, changeTenant derives the target from the selected workspace.
+func platformCredentialProof(operation string) *contracts.CredentialProof {
+	fields := map[string]string{"targetTenantId": "targetTenantId", "target": "target", "reason": "reason"}
+	switch operation {
+	case "tenant.deactivate", "tenant.restore":
+		fields["target"] = "targetTenantId"
+	case "setSecurity":
+		fields["riskLevel"], fields["securityNotes"] = "riskLevel", "securityNotes"
+	}
+	return &contracts.CredentialProof{
+		Capability: "identity.principal.reauthenticate", Version: "1.0.0", Operation: operation, Fields: fields,
+	}
+}
+
 func (s *Service) platformActor(ctx context.Context, q *dbgen.Queries) (*Principal, error) {
 	actor, err := s.workspaceIAMAdmin(ctx, q)
 	if err != nil || !s.IsPlatformOperator(actor) {
@@ -93,8 +108,8 @@ func (s *Service) principalEntries() []registry.Entry {
 	proof.Input = contracts.Object(map[string]*contracts.Schema{
 		"targetTenantId": contracts.Str(1, 256), "target": contracts.Str(3, 80), "reason": contracts.Str(5, 500),
 		"operation": contracts.Enum("create", "suspend", "disable", "restore", "tenant.create", "tenant.deactivate", "tenant.restore", "setSecurity"),
-		"password":  contracts.Str(1, 128), "riskLevel": contracts.Enum("none", "elevated", "high"), "securityNotes": contracts.Str(0, 500),
-		"factor": contracts.Str(6, 32),
+		"password":  contracts.ConfidentialField(contracts.Str(1, 128)), "riskLevel": contracts.Enum("none", "elevated", "high"), "securityNotes": contracts.Str(0, 500),
+		"factor": contracts.ConfidentialField(contracts.Str(6, 32)),
 	}, "targetTenantId", "target", "reason", "operation", "password")
 	proof.TransientResult, proof.Tags = true, tags
 	entries := []registry.Entry{
@@ -113,13 +128,14 @@ func (s *Service) principalEntries() []registry.Entry {
 			required = append(required, "riskLevel", "securityNotes")
 		}
 		if action == "create" {
-			fields["displayName"], fields["initialPassword"], fields["realm"] = contracts.Str(1, 100), contracts.Str(12, 128), contracts.Str(1, 63)
+			fields["displayName"], fields["initialPassword"], fields["realm"] = contracts.Str(1, 100), contracts.ConfidentialField(contracts.Str(12, 128)), contracts.Str(1, 63)
 			required = append(required, "displayName", "initialPassword")
 		}
 		definition := identityWrite(name, "Manage security principal", fmt.Sprintf("Apply %s to the selected principal with explicit platform authority.", action),
 			entity, "access:manage", []string{platformPrincipalChanged}, contracts.Object(fields, required...), "targetTenantId", "target", "reason")
 		definition.Output = contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36)}, "id")
 		definition.Tags = tags
+		definition.CredentialProof = platformCredentialProof(action)
 		// The password and proof can never be queued or persisted in an approval.
 		definition.TransientResult = true
 		if action == "create" {

@@ -32,8 +32,8 @@ func TestAttendanceCapabilityBoundaries(t *testing.T) {
 			}
 			continue
 		}
-		if !slices.Contains(d.Tags, c.TagPrivateContext) {
-			t.Errorf("unprotected private context: %s", d.Name)
+		if slices.Contains(d.Tags, c.TagPrivateContext) || !d.AllowsOrigin(c.OriginHumanUI) || !d.AllowsOrigin(c.OriginAgent) {
+			t.Errorf("public action differs by caller: %s", d.Name)
 		}
 		if slices.Contains(personal, d.Name) {
 			if d.Authorization != c.AuthorizationAuthenticated || d.Permission != "" {

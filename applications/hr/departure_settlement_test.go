@@ -91,11 +91,11 @@ func TestDepartureSettlementContracts(t *testing.T) {
 			t.Fatal("unscoped settlement action", d.Name)
 		}
 		if d.Name == settlementGetName {
-			if !d.Output.Confidential || !d.TransientResult {
+			if !d.Output.BusinessData || !d.TransientResult {
 				t.Fatal("private result exposed")
 			}
 		}
-		if d.Name == settlementSaveName && !d.Input.Properties["lines"].Confidential {
+		if d.Name == settlementSaveName && !d.Input.Properties["lines"].BusinessData {
 			t.Fatal("salary lines exposed")
 		}
 		if d.Name == settlementReviewName || d.Name == settlementPayName {

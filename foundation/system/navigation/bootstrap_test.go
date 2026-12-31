@@ -23,15 +23,18 @@ func TestNavigationVersionsPreserveManagementGrant(t *testing.T) {
 	}
 	startup, ok := r.Resolve("navigation.menu.read", BootstrapVersion)
 	if !ok || startup.Definition.AuthorizationMode() != contracts.AuthorizationAuthenticated || startup.Definition.Authority() != "" ||
-		startup.Definition.AllowsOrigin(contracts.OriginAgent) || startup.Definition.AllowsAnonymous() {
+		!startup.Definition.AllowsOrigin(contracts.OriginAgent) || startup.Definition.AllowsAnonymous() {
 		t.Fatalf("unexpected startup authority: %+v", startup.Definition)
 	}
 	member := &identity.Principal{TenantID: "current", Account: &genidentity.AccountRecord{ID: 1}}
 	if !member.MayInvoke(startup.Definition) || member.MayInvoke(management.Definition) {
 		t.Fatal("a member without grants must only have access to the bootstrap version")
 	}
-	if found := r.DiscoverAutomated(contracts.Caller{Grants: []string{"navigation.menu.read"}}); len(found) != 1 || found[0].Version != version {
-		t.Fatalf("original management capability should still be discoverable: %+v", found)
+	caller := contracts.Caller{Grants: []string{"navigation.menu.read"}}
+	found := r.DiscoverAutomated(caller)
+	if !slices.ContainsFunc(found, func(d contracts.Definition) bool { return d.Key() == startup.Definition.Key() }) ||
+		!slices.EqualFunc(found, r.Discover(caller), func(a, b contracts.Definition) bool { return a.Key() == b.Key() }) {
+		t.Fatal("member navigation must resolve the same versions through both channels")
 	}
 }
 

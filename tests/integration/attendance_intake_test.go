@@ -111,7 +111,8 @@ func TestAttendanceIntakePreviewCommitAndReplay(t *testing.T) {
 		res, err := f.call(t, limited, name, payload)
 		rejected(t, res, err, "forbidden")
 	}
-	res, err := f.callWith(t, f.root, "attendance.batch.get", detailInput, "forbidden-attendance-agent", c.OriginAgent)
+	f.requireSameRead(t, f.root, "attendance.batch.get", detailInput)
+	res, err := f.callWith(t, limited, "attendance.batch.get", detailInput, "forbidden-attendance-agent", c.OriginAgent)
 	rejected(t, res, err, "forbidden")
 	res, err = f.callWith(t, f.root, "attendance.device.commit", commit, "device-operation", c.OriginHumanUI)
 	succeeded(t, res, err)

@@ -76,7 +76,7 @@ func bootstrapDefinition() contracts.Definition {
 	d.Layer = contracts.LayerAtomic
 	d.Entities = append(d.Entities, runtimeCatalogEntities()...)
 	d.Reads = d.Entities
-	d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+	d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
 	d.Tags = []string{"navigation", "read", contracts.OrganizationScopedTag}
 	d.Output = bootstrapSchema(d.Output.Properties["items"].Items)
 	return d

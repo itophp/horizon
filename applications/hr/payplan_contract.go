@@ -67,9 +67,9 @@ func (p Plugin) payPlanEntries() []registry.Entry {
 	amount := c.Str(1, 16)
 	sample := c.Object(fields{"rate": amount, "quantity": amount, "fullDays": amount,
 		"lines": many(c.Object(fields{"rate": amount, "quantity": amount}, "rate"))}, "rate", "quantity", "lines")
-	trial := c.ConfidentialField(c.Object(fields{"token": caseKey(), "sample": sample, "base": c.Text(), "amounts": many(c.Text()),
+	trial := c.BusinessField(c.Object(fields{"token": c.BusinessField(caseKey()), "sample": sample, "base": c.Text(), "amounts": many(c.Text()),
 		"gross": c.Text(), "deduction": c.Text(), "net": c.Text(), "employer": c.Text()}, "token", "sample", "base", "amounts", "gross", "deduction", "net", "employer"))
-	definition := c.ConfidentialField(c.Object(fields{"baseVersion": count, "payerId": number(), "departmentId": number(), "jobId": number(), "code": name, "name": name,
+	definition := c.BusinessField(c.Object(fields{"baseVersion": count, "payerId": number(), "departmentId": number(), "jobId": number(), "code": name, "name": name,
 		"effectiveDate": dateSchema(), "basis": basis, "incentive": incentive, "rounding": rounding, "cost": name, "items": items, "sample": sample},
 		"baseVersion", "payerId", "code", "name", "effectiveDate", "basis", "incentive", "rounding", "cost", "items", "sample"))
 	lookup := c.Object(fields{"search": c.Str(0, 255), "ids": c.Array(number(), 0, 100), "payerId": number(), "departmentId": number(), "jobId": number(),
@@ -92,11 +92,11 @@ func (p Plugin) payPlanEntries() []registry.Entry {
 	records := []registry.Entry{
 		entry(payPlanListName, "List compensation plan versions", "read", list, result, c.Handler{Execute: p.payPlanList}),
 		entry(payPlanGetName, "Inspect compensation rules and sample amounts", "read", c.Object(fields{"id": caseKey()}, "id"),
-			c.ConfidentialField(c.Object(detail, "id", "name", "stage", "trial", "revision", "items", "version", "own", "due", "latest")), c.Handler{Execute: p.payPlanGet}),
-		entry(payPlanOptionsName, "Select effective compensation rules for an assignment", "read", lookup, c.ConfidentialField(c.Object(fields{"items": many(option)}, "items")), c.Handler{Execute: p.payPlanOptions}),
+			c.BusinessField(c.Object(detail, "id", "name", "stage", "trial", "revision", "items", "version", "own", "due", "latest")), c.Handler{Execute: p.payPlanGet}),
+		entry(payPlanOptionsName, "Select effective compensation rules for an assignment", "read", lookup, c.BusinessField(c.Object(fields{"items": many(option)}, "items")), c.Handler{Execute: p.payPlanOptions}),
 		entry(payPlanPreviewName, "Calculate a compensation plan sample", "read", c.Object(fields{"definition": definition}, "definition"), trial, c.Handler{Execute: p.payPlanPreview}),
-		entry(payPlanRequestName, "Submit a tested compensation plan version", "write", c.Object(fields{"definition": definition, "token": caseKey()}, "definition", "token"), ack(), c.Handler{ExecuteTx: p.payPlanRequest}, "hr.payPlan.requested"),
-		entry(payPlanReviewName, "Independently review a compensation plan version", "confirm", changeInput(fields{"approve": c.Bool(), "note": c.ConfidentialField(c.Text())}, "approve", "note"), ack(), c.Handler{ExecuteTx: p.payPlanReview}, "hr.payPlan.reviewed"),
+		entry(payPlanRequestName, "Submit a tested compensation plan version", "write", c.Object(fields{"definition": definition, "token": c.BusinessField(caseKey())}, "definition", "token"), ack(), c.Handler{ExecuteTx: p.payPlanRequest}, "hr.payPlan.requested"),
+		entry(payPlanReviewName, "Independently review a compensation plan version", "confirm", changeInput(fields{"approve": c.Bool(), "note": c.BusinessField(c.Text())}, "approve", "note"), ack(), c.Handler{ExecuteTx: p.payPlanReview}, "hr.payPlan.reviewed"),
 		entry(payPlanApplyName, "Confirm an approved compensation plan on or after its effective date", "confirm", changeInput(nil), ack(), c.Handler{ExecuteTx: p.payPlanApply}, "hr.payPlan.applied"),
 	}
 	for i := range records {

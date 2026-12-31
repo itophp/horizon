@@ -26,7 +26,7 @@ func menuPlacementDefinition() contracts.Definition {
 	d.Entity = menuPlacement
 	d.Entities = append([]string{menuPlacement}, bootstrapDefinition().Reads...)
 	d.Reads, d.Writes = d.Entities, []string{menuPlacement}
-	d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+	d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
 	d.Input = contracts.Object(map[string]*contracts.Schema{
 		"revision": contracts.Str(1, 20),
 		"orders": positions(map[string]*contracts.Schema{

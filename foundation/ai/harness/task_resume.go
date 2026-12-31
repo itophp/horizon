@@ -168,11 +168,11 @@ func (s *Service) taskDependencies(ctx context.Context, p *identity.Principal, p
 }
 
 func publicRecordID(d contracts.Definition, inv audit.Invocation) int64 {
-	if d.Output == nil || d.Output.Confidential {
+	if d.Output == nil || d.Output.HasConfidentialFields() || d.Output.BusinessData {
 		return 0
 	}
 	field := d.Output.Properties["id"]
-	if field == nil || field.Confidential || field.Type != "integer" {
+	if field == nil || field.HasSensitiveFields() || field.Type != "integer" {
 		return 0
 	}
 	var r struct{ Data struct{ ID int64 } }
@@ -194,16 +194,76 @@ func (plan *taskPlan) directTools() map[string]bool {
 	return map[string]bool{d.ToolName(): true}
 }
 
-func (s *Service) selectionReceipt(ctx context.Context, p *identity.Principal, run *Run) (string, error) {
+func (s *Service) receiptPrincipal(ctx context.Context, p *identity.Principal) (*identity.Principal, error) {
 	fresh, err := s.refreshAuthority(ctx, p)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if fresh.SubjectID != p.SubjectID || fresh.TenantID != p.TenantID || fresh.Account.ID != p.Account.ID ||
 		fresh.IdentityBindingID != p.IdentityBindingID || fresh.Account.DepartmentID != p.Account.DepartmentID ||
 		fresh.ActingOrganization.OrganizationID != p.ActingOrganization.OrganizationID ||
 		fresh.ActingOrganization.Portal != p.ActingOrganization.Portal || !fresh.Can("assistant:use") {
-		return "", contracts.Problem("context_changed")
+		return nil, contracts.Problem("context_changed")
+	}
+	return fresh, nil
+}
+
+// A write can change the caller's own scope. Stop before replaying the old
+// context to the model. Only acknowledge a single committed direct action
+// still visible to this session, without reusing its input, output or history.
+func (s *Service) committedWriteReceipt(ctx context.Context, p *identity.Principal, run *Run) (string, error) {
+	if p.TokenHash == "" || run.Origin != string(contracts.OriginHumanUI) || run.plan != nil || run.CausationID != "" {
+		return "", errAuthorityChanged
+	}
+	fresh, err := s.receiptPrincipal(ctx, p)
+	if err != nil {
+		return "", err
+	}
+	calls, err := s.audit.ListByCorrelation(ctx, fresh.TenantID, run.CorrelationID)
+	if err != nil {
+		return "", err
+	}
+	var write *audit.Invocation
+	for i := range calls {
+		inv := &calls[i]
+		if !directTaskCall(*inv, run.ID) {
+			continue
+		}
+		// Never present an earlier write as the outcome of a later step.
+		if write != nil || inv.Status != string(contracts.StatusSucceeded) {
+			return "", errAuthorityChanged
+		}
+		def, ok := s.registry.Resolve(inv.Capability, inv.Version)
+		if !ok {
+			return "", errAuthorityChanged
+		}
+		if !def.Definition.ReadOnly {
+			write = inv
+		}
+	}
+	if write == nil {
+		return "", errAuthorityChanged
+	}
+	target := write.Capability + "@" + write.Version
+	defs, err := s.gateway.AgentDefinitionsFor(identity.WithPrincipal(ctx, fresh), []string{target})
+	if err != nil {
+		return "", err
+	}
+	if len(defs) != 1 || defs[0].Key() != target {
+		return "", errAuthorityChanged
+	}
+	owned, err := s.audit.Get(ctx, fresh.TenantID, fresh.Account.ID, fresh.IdentityBindingID, write.InvocationID)
+	if err != nil {
+		return "", err
+	}
+	run.Invocations = []audit.Invocation{{InvocationID: owned.InvocationID, Capability: owned.Capability, Version: owned.Version, Status: owned.Status}}
+	return target + " · " + owned.Status + " · " + owned.InvocationID, nil
+}
+
+func (s *Service) selectionReceipt(ctx context.Context, p *identity.Principal, run *Run) (string, error) {
+	fresh, err := s.receiptPrincipal(ctx, p)
+	if err != nil {
+		return "", err
 	}
 	target := run.plan.terminal
 	defs, err := s.gateway.AgentDefinitionsFor(identity.WithPrincipal(ctx, fresh), []string{target})

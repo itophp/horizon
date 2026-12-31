@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -184,6 +185,20 @@ func (f *hireFixture) run(t *testing.T, name string, input hrObj) hrObj {
 	}
 	return decodePayload[hrObj](t, result.Data)
 }
+
+// Compare complete business projections, including search filters and row counts.
+func (f *hireFixture) requireSameRead(t *testing.T, actor projectActor, name string, input hrObj) hrObj {
+	t.Helper()
+	human := decodePayload[hrObj](t, f.ok(t, actor, name, input).Data)
+	res, err := f.callWith(t, actor, name, input, "", c.OriginAgent)
+	succeeded(t, res, err)
+	agent := decodePayload[hrObj](t, res.Data)
+	if !reflect.DeepEqual(human, agent) {
+		t.Fatalf("%s returned different rows or fields for the same principal", name)
+	}
+	return agent
+}
+
 func (f *hireFixture) profile() hrObj {
 	return hrObj{"name": "New Hire", "employeeNo": "EMP-100", "mobile": "13800000000", "departmentId": f.production, "job": "Operator", "supervisorId": f.manager, "employment": "Full time", "plannedDate": "2026-03-05", "family": []any{hrObj{"name": "Private Family"}}, "idNumber": "private-id"}
 }
@@ -238,7 +253,11 @@ func (f *hireFixture) approveProfile(t *testing.T, profile hrObj) hrObj {
 }
 func (f *hireFixture) confirm(t *testing.T, r hrObj, key string) *c.Result {
 	t.Helper()
-	req := gateway.Request{Name: "hr.onboarding.confirm", Version: "1.0.0", Input: c.Input{"id": r["id"], "revision": r["revision"], "actualDate": "2026-03-07"}, Origin: c.OriginHumanUI, IdempotencyKey: key}
+	return f.confirmWith(t, r, key, c.OriginHumanUI)
+}
+func (f *hireFixture) confirmWith(t *testing.T, r hrObj, key string, origin c.Origin) *c.Result {
+	t.Helper()
+	req := gateway.Request{Name: "hr.onboarding.confirm", Version: "1.0.0", Input: c.Input{"id": r["id"], "revision": r["revision"], "actualDate": "2026-03-07"}, Origin: origin, IdempotencyKey: key}
 	type acceptance struct {
 		result *c.Result
 		err    error
@@ -275,14 +294,16 @@ func TestHRArrivalGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var tools []string
+	tools := map[string]bool{}
 	for _, d := range definitions {
 		if d.Domain == "hr" {
-			tools = append(tools, d.Name)
+			tools[d.Name] = true
 		}
 	}
-	if len(tools) != 1 || tools[0] != "hr.onboarding.list" {
-		t.Fatalf("unexpected HR model tools %v", tools)
+	for _, name := range []string{"hr.onboarding.list", "hr.onboarding.get", "hr.provisioning.get", "hr.employee.list", "hr.reminder.list"} {
+		if !tools[name] {
+			t.Fatalf("missing authorized HR tool %s", name)
+		}
 	}
 	id := ready["id"]
 	operator := f.account(t, "provisioner", "hr.onboarding.list", "hr.provisioning.get", "hr.provisioning.run", "identity.account.create", "identity.departmentMembership.add")
@@ -295,25 +316,23 @@ func TestHRArrivalGate(t *testing.T) {
 	if _, err := f.call(t, f.root, "hr.provisioning.run", key); err == nil || f.writer.creates != 0 {
 		t.Fatal("approved case created contacts without arrival")
 	}
-	if _, err := f.callWith(t, f.root, "hr.onboarding.confirm", hrObj{"id": id, "revision": ready["revision"], "actualDate": "2026-03-07"}, "agent", c.OriginAgent); err == nil {
-		t.Fatal("agent confirmed arrival")
-	}
+	f.requireSameRead(t, f.root, "hr.onboarding.get", hrObj{"id": id})
 	for _, name := range []string{"hr.onboarding.get", "hr.provisioning.get"} {
-		if _, err := f.callWith(t, f.root, name, hrObj{"id": id}, "", c.OriginAgent); c.Code(err) != "forbidden" {
-			t.Fatalf("access via guessed tool %s: %v", name, err)
+		if _, err := f.callWith(t, operator, name, hrObj{"id": id}, "", c.OriginAgent); err == nil {
+			t.Fatalf("unauthorized source available before arrival: %s", name)
 		}
 	}
 	auto, err := f.gw.Invoke(f.root.ctx, gateway.Request{Name: "hr.onboarding.confirm", Version: "1.0.0", Origin: c.OriginAPI, IdempotencyKey: "unconfirmed-api", Input: c.Input{"id": id, "revision": ready["revision"], "actualDate": "2026-03-07"}})
 	if err != nil || auto.Status != c.StatusAwaitingApproval || f.writer.creates != 0 {
-		t.Fatalf("automated call did not stop for a person: %v %+v", err, auto)
+		t.Fatalf("external API bypassed its confirmation: %v %+v", err, auto)
 	}
 	f.remote.detail.Status = 6
-	revoked := f.confirm(t, ready, "revoked-arrival")
+	revoked := f.confirmWith(t, ready, "revoked-arrival", c.OriginAgent)
 	if revoked.Status != c.StatusFailed || revoked.Issue == nil || revoked.Issue.Reason != "hrApprovalRequired" || f.writer.creates != 0 {
 		t.Fatalf("live revocation ignored: %+v, %+v", revoked, revoked.Issue)
 	}
 	f.remote.detail.Status = 2
-	confirmed := f.confirm(t, ready, "real-arrival")
+	confirmed := f.confirmWith(t, ready, "real-arrival", c.OriginAgent)
 	if confirmed.Status != c.StatusSucceeded || f.writer.creates != 0 {
 		t.Fatalf("arrival: %+v, %+v", confirmed, confirmed.Issue)
 	}
@@ -326,10 +345,10 @@ func TestHRArrivalGate(t *testing.T) {
 	if len(projection) != 4 || projection["mobile"] != "13800000000" || projection["employeeNo"] != "EMP-100" || summary["documents"] != nil || summary["approval"] != nil || summary["history"] != nil {
 		t.Fatal("unexpected account projection")
 	}
-	if _, err := f.callWith(t, operator, "hr.provisioning.run", confirmedKey, "unsafe-access", c.OriginAgent); err == nil || f.writer.creates != 0 {
-		t.Fatal("agent initiated provisioning")
-	}
-	access := decodePayload[hrObj](t, f.ok(t, operator, "hr.provisioning.run", confirmedKey).Data)
+	f.requireSameRead(t, operator, "hr.provisioning.get", hrObj{"id": id})
+	provisioned, err := f.callWith(t, operator, "hr.provisioning.run", confirmedKey, "provision-access", c.OriginAgent)
+	succeeded(t, provisioned, err)
+	access := decodePayload[hrObj](t, provisioned.Data)
 	if access["state"] != "complete" || f.writer.creates != 1 {
 		t.Fatalf("access: %+v", access)
 	}
@@ -343,24 +362,13 @@ func TestHRArrivalGate(t *testing.T) {
 		t.Fatal("repeated creation")
 	}
 	for _, input := range []hrObj{{"view": "employees"}, {"search": "EMP-100"}, {"filters": []any{hrObj{"key": "keyword", "condition": "contains", "value": "EMP-100"}}}} {
-		result, err := f.callWith(t, f.root, "hr.onboarding.list", input, "", c.OriginAgent)
-		if err != nil {
-			t.Fatal(err)
-		}
-		output := decodePayload[hrObj](t, result.Data)
-		expected := 0
-		if input["view"] == "employees" {
-			expected = 1
-		}
+		output := f.requireSameRead(t, f.root, "hr.onboarding.list", input)
 		items := output["items"].([]any)
-		if len(items) != expected {
-			t.Fatal("unexpected progress search results", output)
-		}
-		if expected == 1 && items[0].(hrObj)["caseNo"] != id {
-			t.Fatal("employee row is missing the onboarding number used by Runtime navigation")
+		if len(items) != 1 || items[0].(hrObj)["caseNo"] != id || items[0].(hrObj)["employeeNo"] != "EMP-100" || items[0].(hrObj)["supplement"] == nil {
+			t.Fatal("expected the same employee number, case and supplement status")
 		}
 		raw, _ := json.Marshal(output)
-		for _, key := range []string{"EMP-100", "13800000000", "private-id", "Private Family"} {
+		for _, key := range []string{"13800000000", "private-id", "Private Family"} {
 			if strings.Contains(string(raw), key) {
 				t.Fatal("progress query disclosed sensitive employee details")
 			}
@@ -613,9 +621,6 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 		t.Fatal("missing resume paragraphs")
 	}
 	input := hrObj{"id": file["id"], "revision": file["revision"], "fileId": file["fileId"], "lines": []any{len(lines)}}
-	if _, err := f.call(t, f.root, "hr.resume.extract", input); err == nil || len(chats) != 0 {
-		t.Fatal("accepted model execution with no runtime reference")
-	}
 	extracted := invoke(t, "hr.resume.extract", input)
 	if len(extracted["items"].([]any)) != 1 || len(chats) != 1 {
 		t.Fatal("missing suggestions")
@@ -623,6 +628,15 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	body := <-chats
 	if strings.Contains(body, "Example Candidate") || strings.Contains(body, "13800000000") || !strings.Contains(body, "Example College") {
 		t.Fatal("request did not use the selected, masked excerpt")
+	}
+	direct := f.requireSameRead(t, f.root, "hr.resume.extract", input)
+	if len(chats) != 2 || !reflect.DeepEqual(direct, extracted) {
+		t.Fatal("the same authorized excerpt yielded a different suggestion")
+	}
+	for range 2 {
+		if directBody := <-chats; directBody != body {
+			t.Fatal("direct extraction did not respect the selected, masked excerpt")
+		}
 	}
 	summary := invoke(t, "hr.onboarding.review", hrObj{"id": file["id"], "revision": file["revision"], "locale": "en"})
 	if summary["summary"] != "Check planned assignment" || len(chats) != 1 {
@@ -640,10 +654,8 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	// A new hire has no dossier or file ID. DOCX contacts stay local.
 	const recognize = "hr.resume.recognize"
 	upload := hrObj{"name": "private.docx", "content": encoded}
-	result, err := f.call(t, f.root, recognize, upload)
-	rejected(t, result, err, "forbidden")
 	req := gateway.Request{Name: recognize, Version: "1.0.0", Origin: c.OriginHumanUI, Runtime: ref, Input: upload}
-	result, err = f.gw.Invoke(f.root.ctx, req)
+	result, err := f.gw.Invoke(f.root.ctx, req)
 	rejected(t, result, err, "conflict")
 	ref.PageID = "hr.workspace"
 	template := f.run(t, "hr.onboarding.list", hrObj{"view": "all"})["registration"].(hrObj)
@@ -651,12 +663,16 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 		t.Fatal("missing intake form before dossier creation")
 	}
 	agentList, err := f.callWith(t, f.root, "hr.onboarding.list", hrObj{"view": "all"}, "", c.OriginAgent)
-	if err != nil || decodePayload[hrObj](t, agentList.Data)["registration"] != nil {
+	if err != nil || !reflect.DeepEqual(decodePayload[hrObj](t, agentList.Data)["registration"], template) {
 		t.Fatalf("unexpected registration template in the agent progress projection: %v", err)
 	}
 	withoutAssistant := f.account(t, "resume-no-assistant", "hr.onboarding.list", recognize, "hr.onboarding.create", "hr.document.upload", "file.upload")
 	result, err = f.gw.Invoke(withoutAssistant.ctx, req)
 	rejected(t, result, err, "forbidden")
+	for _, origin := range []c.Origin{c.OriginHumanUI, c.OriginAgent} {
+		result, err = f.callWith(t, withoutAssistant, recognize, upload, "", origin)
+		rejected(t, result, err, "forbidden")
+	}
 	if len(chats) != 0 {
 		t.Fatal("unauthorized recognition contacted the model")
 	}
@@ -676,6 +692,14 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	body = <-chats
 	if strings.Contains(body, "13800000000") || strings.Contains(body, "private.docx") || !strings.Contains(body, "Example Candidate") || !strings.Contains(body, "Example College") {
 		t.Fatal("unexpected automatic recognition evidence")
+	}
+	if got := f.requireSameRead(t, f.root, recognize, upload); !reflect.DeepEqual(got, suggestions) || len(chats) != 2 {
+		t.Fatal("direct recognition differs from the authorized page")
+	}
+	for range 2 {
+		if directBody := <-chats; directBody != body {
+			t.Fatal("recognition evidence depends on the channel")
+		}
 	}
 	if counts(t) != before {
 		t.Fatal("recognition created a dossier or file before HR submitted the form")

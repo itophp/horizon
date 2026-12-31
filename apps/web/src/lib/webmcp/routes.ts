@@ -16,7 +16,7 @@ const runtimeRoutePolicy: Record<
   "/preferences": { module: "governance" },
   "/account-security": { module: "identity", connected: false },
   "/iam-governance": { module: "identity", connected: false },
-  "/knowledge/:id": { module: "knowledge", connected: false },
+  "/knowledge/:id": { module: "knowledge" },
 };
 
 const runtimeRoutes = runtimeProtocolRoutes
@@ -44,13 +44,13 @@ export const webMcpRoutes = [
     path: "/applications/design",
     module: "runtime",
     permission: "application.runtime.definition.propose",
-    connected: false,
+    connected: true,
   },
   {
     path: "/applications/design/:applicationId",
     module: "runtime",
     permission: "application.runtime.definition.propose",
-    connected: false,
+    connected: true,
   },
   {
     // The management page reads the installation catalog; it does not call
@@ -58,7 +58,7 @@ export const webMcpRoutes = [
     path: "/applications",
     module: "runtime",
     permission: "application.runtime.installation.list",
-    connected: false,
+    connected: true,
   },
   {
     path: "/mcp-settings",
@@ -67,18 +67,18 @@ export const webMcpRoutes = [
     connected: true,
   },
   { path: "/", module: "workspace", permission: "", connected: true },
-  { path: "/home", module: "workspace", permission: "", connected: false },
+  { path: "/home", module: "workspace", permission: "", connected: true },
   {
     path: "/capabilities/:name",
     module: "capability",
     permission: "execution.plan.list",
-    connected: false,
+    connected: true,
   },
   {
     path: "/orchestration",
     module: "orchestration",
     permission: "orchestration.workflow.list",
-    connected: false,
+    connected: true,
   },
   {
     path: "/ai",
@@ -92,19 +92,19 @@ export const webMcpRoutes = [
     path: "/ai/automation",
     module: "ai",
     permission: "automation.task.list",
-    connected: false,
+    connected: true,
   },
   {
     path: "/ai/automation/:id",
     module: "ai",
     permission: "automation.task.get",
-    connected: false,
+    connected: true,
   },
   {
     path: "/ai/automation/runs/:runId",
     module: "ai",
     permission: "automation.run.get",
-    connected: false,
+    connected: true,
   },
   {
     path: "/departments",
@@ -201,4 +201,18 @@ export function findWebMcpRoute(path: string) {
       (route) => route.path.includes(":") && matchesRoute(route.path, path),
     )
   );
+}
+
+// Match the actual path, never a template, URL or a non-canonical path that
+// the browser could resolve to a different page after the permission check.
+export function navigableWebMcpRoute(path: string) {
+  if (
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    /[?#\\:]|%2f|%5c/i.test(path) ||
+    new URL(path, window.location.origin).pathname !== path
+  )
+    return;
+  const route = findWebMcpRoute(path);
+  return route?.connected ? route : undefined;
 }

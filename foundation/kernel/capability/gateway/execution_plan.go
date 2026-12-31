@@ -178,7 +178,7 @@ func (g *Gateway) startWorkflowInvocation(ctx context.Context, p *identity.Princ
 			return fail(err)
 		}
 	}
-	ctx = withInvocation(ctx, InvocationContext{Capability: entry.Definition.Name, Version: entry.Definition.Version, InvocationID: id, CorrelationID: trace, CausationID: request.CausationID, Depth: request.TriggerDepth, IdempotencyKey: request.IdempotencyKey, Origin: request.Origin, ExecutionBinding: request.executionBinding, InTransaction: true})
+	ctx = withInvocation(ctx, InvocationContext{Capability: entry.Definition.Name, Version: entry.Definition.Version, InvocationID: id, CorrelationID: trace, CausationID: request.CausationID, Depth: request.TriggerDepth, IdempotencyKey: request.IdempotencyKey, Origin: request.Origin, authorizationOrigin: request.authorizationOrigin, ExecutionBinding: request.executionBinding, InTransaction: true})
 	run, err := g.workflowPlans.StartPlanTx(ctx, tx, request.executionBinding, request.Input)
 	if err != nil {
 		return fail(err)

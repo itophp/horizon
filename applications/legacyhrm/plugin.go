@@ -42,8 +42,8 @@ func (p Plugin) Entries() []registry.Entry {
 	d := c.Definition{Name: name, Version: "1.0.0", Domain: "legacyhrm", Title: "Read legacy HRM clock punches", Description: "Read original device observations for one employee in the current workspace.",
 		Layer: c.LayerAtomic, Kind: c.KindExternal, Executor: "go:" + name, Risk: c.RiskLow, Approval: c.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Entity: "attendance_punch", Permission: "legacyhrm:read", AllowedOrigins: []c.Origin{c.OriginCapability}, Tags: []string{"internal-only", "parent:attendance.hrm.sync@1.0.0"},
-		Input:  c.Object(map[string]*c.Schema{"no": c.ConfidentialField(c.Text()), "startTime": c.Text(), "endTime": c.Text()}, "no"),
-		Output: c.Object(map[string]*c.Schema{"total": c.Int(0, 1<<53-1), "items": c.ConfidentialField(&c.Schema{Type: "array", Items: item})}, "total", "items")}
+		Input:  c.Object(map[string]*c.Schema{"no": c.BusinessField(c.Text()), "startTime": c.Text(), "endTime": c.Text()}, "no"),
+		Output: c.Object(map[string]*c.Schema{"total": c.Int(0, 1<<53-1), "items": c.BusinessField(&c.Schema{Type: "array", Items: item})}, "total", "items")}
 	return []registry.Entry{{Definition: d, Handler: c.Handler{Execute: p.list}}}
 }
 

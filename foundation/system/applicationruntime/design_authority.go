@@ -17,13 +17,13 @@ import (
 
 const definitionPrefix = "application.runtime.definition."
 
-func designAction(operation, description string, origin contracts.Origin, in, out *contracts.Schema, execute func(context.Context, contracts.Input) (contracts.Output, error)) registry.Entry {
+func designAction(operation, description string, origins []contracts.Origin, in, out *contracts.Schema, execute func(context.Context, contracts.Input) (contracts.Output, error)) registry.Entry {
 	name := definitionPrefix + operation
 	return registry.Entry{Definition: contracts.Definition{
 		Name: name, Version: "1.0.0", Title: "Runtime definition " + operation, Description: description, Domain: "runtime",
 		Entity: "runtime_application_head", Entities: []string{"runtime_application_head", "runtime_application_version", "runtime_application_state", "runtime_installation"},
 		Layer: contracts.LayerAtomic, Permission: "applications:design", Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
-		ReadOnly: true, TransientResult: true, AllowedOrigins: []contracts.Origin{origin}, Tags: []string{contracts.ExplicitGrantTag},
+		ReadOnly: true, TransientResult: true, AllowedOrigins: origins, Tags: []string{contracts.ExplicitGrantTag},
 		Executor: "go:" + name, Input: in, Output: out,
 	}, Handler: contracts.Handler{Execute: execute}}
 }

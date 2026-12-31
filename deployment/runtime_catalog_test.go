@@ -13,6 +13,7 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/navigation"
+	"horizon/internal/accessreview"
 )
 
 func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
@@ -27,11 +28,11 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		"ai.task.get@1.0.0":              {[]contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}, true},
 		"ai.task.request@1.0.0":          {[]contracts.Origin{contracts.OriginAgent}, false},
 		"ai.task.choose@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI}, false},
-		"ai.task.cancel@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI}, false},
+		"ai.task.cancel@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}, false},
 		"ai.task.selection.record@1.0.0": {[]contracts.Origin{contracts.OriginCapability}, false},
 	}
 	// Team progress and scheduling belong to the signed-in workbench.
-	// No business tool can enqueue a new model run or cancel a peer.
+	// The same owner can schedule, retry or cancel through either entry.
 	teamControls := map[string]bool{
 		"ai.team.get@1.0.0": true, "ai.team.cancel@1.0.0": false,
 		"ai.job.start@1.0.0": false, "ai.job.get@1.0.0": true, "ai.job.list@1.0.0": true,
@@ -50,14 +51,66 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		"mcp.invocation.get@1.0.0":     contracts.OriginAgent,
 		"mcp.invocation.list@1.0.0":    contracts.OriginAgent,
 	}
+	// Interactive business actions share the same origins. Workers are private.
+	trialReads := map[string]bool{
+		"digitalEmployee.agent.list@1.0.0": true, "digitalEmployee.source.list@1.0.0": true,
+		"digitalEmployee.post.list@1.0.0": true, "digitalEmployee.post.get@1.0.0": true,
+		"digitalEmployee.post.create@1.0.0": false, "digitalEmployee.post.save@1.0.0": false,
+		"digitalEmployee.post.enable@1.0.0": false, "digitalEmployee.post.pause@1.0.0": false,
+		"digitalEmployee.post.remove@1.0.0": false, "digitalEmployee.run.list@1.0.0": true,
+		"digitalEmployee.run.get@1.0.0": true, "digitalEmployee.run.start@1.0.0": false,
+		"digitalEmployee.run.advance@1.0.0": false, "digitalEmployee.draft.get@1.0.0": true,
+		"digitalEmployee.draft.review@1.0.0": false, "digitalEmployee.task.complete@1.0.0": false,
+	}
 	columnDraftSeen := false
 	for _, entry := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
 		d := entry.Definition
+		protocol := accessreview.InteractionOrigin(d.Key())
+		if d.IsInteractionProtocol() != (protocol != "") || slices.Contains(d.Tags, contracts.TagInteractionProtocol) != (protocol != "") ||
+			(protocol != "" && !slices.Equal(d.AllowedOrigins, []contracts.Origin{protocol})) {
+			t.Errorf("wrong interaction protocol or source: %s", d.Key())
+		}
 		if slices.Contains(d.Tags, "manual-only") || slices.Contains(d.Tags, "runtime-tool-only") {
 			t.Errorf("%s declares an entry-point-specific catalog tag", d.Name)
 		}
+		if strings.HasPrefix(d.Name, "digitalEmployee.") {
+			read, ok := trialReads[d.Key()]
+			layer := contracts.LayerAtomic
+			origins := []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
+			// Historical access rechecks the source through a nested Gateway
+			// invocation. Only the pinned reads also accept that origin.
+			if read {
+				origins = append(origins, contracts.OriginCapability)
+			}
+			switch d.Name {
+			case "digitalEmployee.draft.review":
+				layer = contracts.LayerOrchestration
+			case "digitalEmployee.task.complete":
+				origins = []contracts.Origin{contracts.OriginCapability}
+			}
+			if !ok || d.Application != "digitalemployees" || d.Installation != "com.horizon.digitalemployees" ||
+				d.ReadOnly != read || d.Idempotency.Required == read || d.MachineCallable || d.Layer != layer {
+				t.Errorf("unexpected digital employee action %s", d.Key())
+			}
+			delete(trialReads, d.Key())
+			if d.Key() == "digitalEmployee.run.advance@1.0.0" {
+				if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginEvent}) ||
+					!slices.Contains(d.Tags, "system-only") || d.Authority() != "" || d.AuthorizationMode() != "" {
+					t.Errorf("expected system-only timer %s", d.Key())
+				}
+			} else if !slices.Equal(d.AllowedOrigins, origins) ||
+				d.Permission != "digitalEmployees:manage" || d.Authority() != d.Name ||
+				d.AuthorizationMode() != contracts.AuthorizationAuthorized || slices.Contains(d.Tags, "system-only") || slices.Contains(d.Tags, "internal-only") {
+				t.Errorf("unexpected digital employee management policy %s", d.Key())
+			}
+			continue
+		}
 		if origin, ok := credentialReads[d.Key()]; ok || slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) {
-			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
+			origins := []contracts.Origin{origin}
+			if origin == contracts.OriginHumanUI {
+				origins = append(origins, contracts.OriginAgent)
+			}
+			if !ok || !slices.Equal(d.AllowedOrigins, origins) ||
 				slices.Contains(d.Tags, contracts.TagSessionRequired) != (origin == contracts.OriginHumanUI) ||
 				slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) != (origin == contracts.OriginAgent) ||
 				d.AuthorizationMode() != contracts.AuthorizationAuthenticated || !d.ReadOnly || !d.TransientResult ||
@@ -68,8 +121,13 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 			continue
 		}
 		if origin, ok := design[d.Key()]; ok || slices.Contains(d.Tags, contracts.ExplicitGrantTag) {
-			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
-				!slices.Equal(d.Tags, []string{contracts.ExplicitGrantTag}) || d.Permission != "applications:design" ||
+			tags := []string{contracts.ExplicitGrantTag}
+			origins := []contracts.Origin{origin}
+			if origin == contracts.OriginHumanUI {
+				origins = append(origins, contracts.OriginAgent)
+			}
+			if !ok || !slices.Equal(d.AllowedOrigins, origins) ||
+				!slices.Equal(d.Tags, tags) || d.Permission != "applications:design" ||
 				d.Authority() != d.Name || !d.ReadOnly || !d.TransientResult || d.Layer != contracts.LayerAtomic ||
 				d.Idempotency.Required || len(d.SuccessEvents) != 0 {
 				t.Errorf("unreviewed or changed authoring control %s", d.Key())
@@ -79,9 +137,11 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		}
 		if strings.HasPrefix(d.Name, "ai.job.") || strings.HasPrefix(d.Name, "ai.team.") {
 			read, ok := teamControls[d.Key()]
-			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+			origins := []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
+			tags := []string{contracts.TagSessionRequired, contracts.OrganizationScopedTag, contracts.TagAssistantRequired}
+			if !ok || !slices.Equal(d.AllowedOrigins, origins) ||
 				d.ReadOnly != read || d.TransientResult != read || d.Idempotency.Required == read ||
-				!slices.Equal(d.Tags, []string{contracts.TagSessionRequired, contracts.OrganizationScopedTag, contracts.TagAssistantRequired}) {
+				!slices.Equal(d.Tags, tags) {
 				t.Errorf("unexpected team control policy for %s", d.Key())
 			}
 			delete(teamControls, d.Key())
@@ -109,7 +169,7 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		// A suggestion drafts form values for the current table editor. Saving
 		// and generating columns remain separate business capabilities.
 		if d.Key() == "application.runtime.tableColumns.suggest@1.0.0" {
-			if columnDraftSeen || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+			if columnDraftSeen || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) ||
 				d.AuthorizationMode() != contracts.AuthorizationAuthenticated || !d.ReadOnly || !d.TransientResult ||
 				d.Layer != contracts.LayerOrchestration || d.Kind != contracts.KindExternal ||
 				d.Idempotency.Required || len(d.SuccessEvents) != 0 || len(d.Writes) != 0 {
@@ -123,7 +183,7 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 				"navigation.home.read@1.0.0": true, "navigation.home.widget@1.0.0": true,
 				"navigation.home.propose@1.0.0": true, "navigation.home.save@1.0.0": false,
 			}[d.Key()]
-			if !known || d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+			if !known || d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) ||
 				!slices.Contains(d.Tags, contracts.TagSessionRequired) || !slices.Contains(d.Tags, contracts.OrganizationScopedTag) ||
 				slices.Contains(d.Tags, contracts.TagAssistantRequired) != (d.Name == "navigation.home.propose") ||
 				d.ReadOnly != read || d.TransientResult != read || d.Idempotency.Required == read {
@@ -134,14 +194,14 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		// The signed-in console's route index is a UI bootstrap projection.
 		// The management capability of the same name still follows the shared contract.
 		if d.Name == "navigation.menu.read" && (d.Version == navigation.BootstrapVersion || d.Version == "2.0.0") {
-			if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) {
+			if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) {
 				t.Errorf("unexpected bootstrap policy for %s", d.Key())
 			}
 			continue
 		}
 		if d.Key() == "navigation.menu.order@2.0.0" || d.Key() == "navigation.menu.visit@1.0.0" {
 			edit := d.Name == "navigation.menu.order"
-			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) || d.ReadOnly || !d.Idempotency.Required ||
+			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) || d.ReadOnly || !d.Idempotency.Required ||
 				edit && d.Authority() != d.Name || !edit && (d.Authority() != "" || !slices.Contains(d.Tags, contracts.TagSessionRequired)) {
 				t.Errorf("unexpected navigation write policy for %s", d.Key())
 			}
@@ -155,6 +215,9 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 	}
 	if !columnDraftSeen {
 		t.Error("missing table column draft capability")
+	}
+	for ref := range trialReads {
+		t.Errorf("missing digital employee trial capability %s", ref)
 	}
 	for ref := range teamControls {
 		t.Errorf("missing team control %s", ref)

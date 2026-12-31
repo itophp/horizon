@@ -43,16 +43,19 @@ func (a *removalSend) recordDelivery(err error) {
 	}
 }
 
-// The shared Gateway contract protects confidential inputs and requires
-// confirmation. Only a person inspecting this member can attest to the
-// mailbox handover or reconcile an external result.
-func removalOperator(ctx context.Context) bool {
+// A resumed approval retains its initiating channel. Event consumers and
+// private child calls must not attest to a handover or start a new removal.
+func removalOperator(ctx context.Context) (gateway.InvocationContext, bool) {
 	meta, ok := gateway.CurrentInvocation(ctx)
-	return ok && meta.Origin == c.OriginHumanUI
+	origin := meta.Origin
+	if origin == c.OriginApproval {
+		origin = meta.AuthorizationOrigin()
+	}
+	return meta, ok && (origin == c.OriginHumanUI || origin == c.OriginAgent)
 }
 
 func (p Plugin) removeMember(ctx context.Context, in c.Input) (c.Output, error) {
-	if !removalOperator(ctx) {
+	if _, ok := removalOperator(ctx); !ok {
 		return c.Output{}, c.Problem("forbidden")
 	}
 	if in["mailboxChecked"] != true {
@@ -68,8 +71,8 @@ func (p Plugin) removeMember(ctx context.Context, in c.Input) (c.Output, error) 
 // The departure is already committed. A person with HR-only permissions
 // leaves a pending, separately actionable job. No event consumer sends it.
 func (p Plugin) dispatchDepartureWeCom(ctx context.Context, in c.Input, rev int64) (int64, error) {
-	meta, ok := gateway.CurrentInvocation(ctx)
-	if !ok || meta.Origin != c.OriginHumanUI || in["mailboxChecked"] != true {
+	meta, ok := removalOperator(ctx)
+	if !ok || in["mailboxChecked"] != true {
 		return rev, nil
 	}
 	if str(in, "wecomTarget") == "" {
@@ -188,7 +191,7 @@ func (p Plugin) receiveRemoval(ctx context.Context, tx pgx.Tx, in c.Input) (c.Ou
 }
 
 func (p Plugin) reconcileMember(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
-	if !removalOperator(ctx) {
+	if _, ok := removalOperator(ctx); !ok {
 		return c.Output{}, c.Problem("forbidden")
 	}
 	r, err := p.currentChange(ctx, tx, reconcileMemberName, in)

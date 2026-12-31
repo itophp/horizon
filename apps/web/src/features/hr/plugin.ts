@@ -7,6 +7,13 @@ import zhCN from "@/i18n/locales/zh-CN/hr.json";
 
 export const hrFrontendPlugin: FrontendPlugin = {
   id: "com.horizon.hr",
+  secureControls: {
+    "hr.onboarding.issueSupplement@1.0.0": {
+      field: "supplementToken",
+      prepare: async () =>
+        (await import("./supplement-code")).prepareSupplement(),
+    },
+  },
   routes: [],
   menus: [],
   translations: { en: { hr: en }, "zh-CN": { hr: zhCN } },

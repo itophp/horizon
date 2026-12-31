@@ -24,6 +24,7 @@ import { ApiError } from "@/api/client/request";
 import { useWebMcp } from "@/features/webmcp/provider";
 import { useSession } from "@/features/identity/auth";
 import { orderApprovalContinuations } from "@/features/ai/approval-results";
+import { useRefreshAfterTools } from "@/features/ai/shared";
 import {
   assistantRunTurn,
   readConversation,
@@ -65,14 +66,9 @@ export interface AssistantContextValue {
 const Context = createContext<AssistantContextValue | null>(null);
 
 const maximumRounds = 13;
-const maximumContent = 8000;
 
 function identifier() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function truncate(value: string) {
-  return value.length > maximumContent ? value.slice(0, maximumContent) : value;
 }
 
 // Tool results arrive as MCP CallToolResult already serialised by the registry.
@@ -106,6 +102,7 @@ function ScopedAssistantProvider({
   identityKey,
 }: PropsWithChildren<{ identityKey: string }>) {
   const { connection, toolCount } = useWebMcp();
+  const refreshAfterTools = useRefreshAfterTools();
   const session = useSession();
   const allowed = session.permissions.includes("assistant:use");
   const [liveMessages, setMessages] = useState<AssistantTurn[]>([]);
@@ -249,6 +246,7 @@ function ScopedAssistantProvider({
           const reply = result.data;
           const call = reply.pageCall;
           if (!call) {
+            refreshAfterTools(reply.tools);
             setMessages([
               ...history,
               {
@@ -293,17 +291,12 @@ function ScopedAssistantProvider({
                   status: "failed",
                 };
           if (abort.signal.aborted || !mounted.current) return;
-          history = [...history, executed];
-          setMessages(history);
-          let toolResult = JSON.stringify({
+          const toolResult = JSON.stringify({
             content: executed.content,
             isError: executed.status === "failed",
           });
-          if (toolResult.length > 12000)
-            toolResult = JSON.stringify({
-              code: "result_too_large",
-              isError: true,
-            });
+          history = [...history, executed];
+          setMessages(history);
           continuation = {
             runId: reply.runId,
             resumeToken: reply.resumeToken,
@@ -380,7 +373,7 @@ function ScopedAssistantProvider({
           return {
             id: identifier(),
             role: "tool",
-            content: truncate(toolText(result)),
+            content: toolText(result),
             toolCallId: call.id,
             toolName: call.name,
             status: result.isError ? "failed" : undefined,
@@ -406,6 +399,7 @@ function ScopedAssistantProvider({
       sessionId,
       liveMessages,
       ready,
+      refreshAfterTools,
       tools,
     ],
   );

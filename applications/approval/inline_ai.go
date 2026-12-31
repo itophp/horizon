@@ -19,7 +19,7 @@ func (p Plugin) inlineAIEntries() []registry.Entry {
 	locale := c.Enum("zh-CN", "en")
 	version := c.Int(1, 1<<53-1)
 	brief := c.Str(1, 2000)
-	brief.Confidential = true
+	brief.BusinessData = true
 	plain := c.Object(map[string]*c.Schema{"text": c.Str(1, 4000)}, "text")
 	fill := c.Object(map[string]*c.Schema{"templateCode": c.Text(), "version": version, "values": {Type: "object", AdditionalProperties: true}, "unresolved": arrayOf(c.Text())}, "templateCode", "version", "values")
 	entry := func(action, title, page, component, entity string, input, output *c.Schema) registry.Entry {
@@ -36,8 +36,7 @@ func (p Plugin) inlineAIEntries() []registry.Entry {
 		}
 		return registry.Entry{Definition: d, Handler: c.Handler{Execute: func(ctx context.Context, in c.Input) (c.Output, error) {
 			a, err := approvalMember(ctx)
-			meta, ok := gateway.CurrentInvocation(ctx)
-			if err != nil || !ok || meta.Runtime == nil || meta.Runtime.PageID != page || meta.Runtime.ApplicationID != "approval" || meta.Runtime.DefinitionDigest == "" || !a.Can("assistant:use") {
+			if err != nil || !suggestionContext(ctx, page) || !a.Can("assistant:use") {
 				return c.Output{}, c.Problem("forbidden")
 			}
 			if action == "template.describe" && (!a.Can(d.Name) || !a.Can(publishAction)) {

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { changeLanguage, i18n } from "@/i18n";
 import type { CapabilityContract } from "@/api/generated/models";
+import { readSystemData } from "@/features/application-runtime/protocol/system-data";
 import {
   CapabilityRuntimeFixture,
   capabilityDefinition,
@@ -46,6 +47,34 @@ vi.mock("@/features/identity/auth", () => ({
     account: { id: 4, fullName: "Ada", memberships: [] },
   }),
 }));
+
+it("keeps protected collection out of the general approval queue without dropping business reviews", async () => {
+  const review = {
+    id: 1,
+    invocationId: "r1",
+    capability: "example.record.archive",
+    version: "1.0.0",
+    status: "pending",
+    expiresAt: "2027-01-01T00:00:00Z",
+    approval: "confirm",
+    mine: true,
+  };
+  api.approvals.mockResolvedValueOnce({
+    status: 200,
+    data: [
+      review,
+      { ...review, id: 2, secureFields: ["$receive"] },
+      { ...review, id: 3, secureFields: ["password"] },
+    ],
+  });
+  const queue = await readSystemData(
+    "system.capability-approvals",
+    {},
+    new AbortController().signal,
+  );
+  expect(queue).toEqual([review]);
+  expect(api.decide).not.toHaveBeenCalled();
+});
 
 const contracts: CapabilityContract[] = [
   {

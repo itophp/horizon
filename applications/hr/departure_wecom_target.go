@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"horizon/applications/identity/port"
 	c "horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 )
@@ -93,8 +92,8 @@ func (p Plugin) enrichDepartureWeCom(ctx context.Context, db dbgen.DBTX, tenant 
 	if err != nil {
 		return err
 	}
-	meta, _ := gateway.CurrentInvocation(ctx)
-	canRemove := actor.CanPermanent(removeMemberName) && meta.Origin == c.OriginHumanUI
+	_, operator := removalOperator(ctx)
+	canRemove := operator && actor.CanPermanent(removeMemberName)
 	var scope access
 	if canRemove {
 		scope, err = p.authorize(ctx, removeMemberName)

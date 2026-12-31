@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -243,13 +244,13 @@ func (c AgentCatalog) searchVersions(in contracts.Input) (contracts.Output, erro
 	slices.SortFunc(c.Agents, func(a, b Agent) int {
 		return cmp.Or(strings.Compare(strings.ToLower(a.displayName()), strings.ToLower(b.displayName())), strings.Compare(a.ID, b.ID), cmp.Compare(b.Version, a.Version))
 	})
-	options := make([]map[string]any, 0, 31)
+	options := make([]map[string]any, 0, len(c.Agents))
 	for _, agent := range c.Agents {
 		selected := agent.Ref() == input.Search.Selected
 		option := map[string]any{"ref": agent.Ref(), "name": agent.displayName(), "version": agent.Version}
 		if selected {
 			options = append([]map[string]any{option}, options...)
-		} else if len(options) < 30 && strings.Contains(strings.ToLower(agent.displayName()+" "+agent.Ref()), keyword) {
+		} else if strings.Contains(strings.ToLower(agent.displayName()+" "+agent.Ref()), keyword) {
 			options = append(options, option)
 		}
 	}
@@ -282,10 +283,10 @@ func searchAgentTools(ctx context.Context, in contracts.Input, lookup func(strin
 		return contracts.Output{}, err
 	}
 	keyword := strings.ToLower(strings.TrimSpace(input.Search.Keyword))
-	options := make([]map[string]any, 0, 30)
+	options := make([]map[string]any, 0, len(definitions))
 	for _, definition := range definitions {
 		registered, ok := lookup(definition.Name, definition.Version)
-		if !ok || !WorkbenchToolAllowed(registered.Definition) ||
+		if !ok || !gateway.AllowsRemoteTarget(ctx, definition.Name, definition.Version) || !registry.Publishable(registered.Definition) ||
 			!strings.Contains(strings.ToLower(definition.Title+" "+definition.Key()), keyword) {
 			continue
 		}
@@ -295,9 +296,6 @@ func searchAgentTools(ctx context.Context, in contracts.Input, lookup func(strin
 			"application": application, "applicationLabelKey": labelKey, "module": module,
 			"write": !registered.Definition.ReadOnly,
 		})
-		if keyword != "" && len(input.Search.Refs) == 0 && len(options) == 30 {
-			break
-		}
 	}
 	return contracts.Output{Data: map[string]any{
 		"revision": 0, "entries": []any{}, "agentToolOptions": options, "agentToolLimit": agentToolLimit,
@@ -440,7 +438,7 @@ func (c *AgentCatalog) publish(agent Agent, snapshot governance.AIConfiguration,
 		}
 		name, version, _ := strings.Cut(ref, "@")
 		entry, ok := lookup(name, version)
-		if !ok || !WorkbenchToolAllowed(entry.Definition) {
+		if !ok || !registry.Publishable(entry.Definition) {
 			return contracts.Invalid("agent_tool_unavailable", "tools", "")
 		}
 		if seen[entry.Definition.ToolName()] {
@@ -468,25 +466,14 @@ func (c *AgentCatalog) publish(agent Agent, snapshot governance.AIConfiguration,
 	return nil
 }
 
-func ManagedToolAllowed(definition contracts.Definition) bool {
-	return managedToolCandidate(definition) && definition.ReadOnly && definition.Risk == contracts.RiskLow &&
-		definition.Approval == contracts.ApprovalAuto && len(definition.SecureInputFields) == 0 && !definition.Input.HasConfidentialFields()
+// ManagedToolAllowed uses the same entry point as the Gateway. Publication
+// does not grant access or decide how credentials are exchanged at execution.
+func ManagedToolAllowed(d contracts.Definition) bool {
+	return registry.Publishable(d)
 }
 
-// WorkbenchToolAllowed defines the eligible tools for published Agents in human workbench runs.
-func WorkbenchToolAllowed(definition contracts.Definition) bool {
-	return ManagedToolAllowed(definition) || (managedToolCandidate(definition) && !definition.ReadOnly &&
-		slices.Contains(definition.Tags, contracts.TagWorkbenchWrite) && definition.Risk == contracts.RiskHigh &&
-		definition.Approval == contracts.ApprovalConfirm && definition.Idempotency.Required &&
-		(len(definition.SecureInputFields) > 0 || !definition.Input.HasConfidentialFields()))
-}
-
-func managedToolCandidate(definition contracts.Definition) bool {
-	kind := definition.Normalized().Kind
-	return definition.Layer == contracts.LayerAtomic && (kind == contracts.KindService || kind == contracts.KindSQL) &&
-		registry.Discoverable(definition, contracts.OriginAgent) && !slices.Contains(definition.Tags, contracts.TagRemoteMCPRequired) &&
-		!definition.Output.HasConfidentialFields()
-}
+// WorkbenchToolAllowed uses the same publishable catalog for both interactive entry points.
+func WorkbenchToolAllowed(d contracts.Definition) bool { return ManagedToolAllowed(d) }
 
 func (c *AgentCatalog) bind(slot, ref string) error {
 	if !validScene(slot) {

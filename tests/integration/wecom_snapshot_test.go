@@ -7,6 +7,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"horizon/internal/repository/dbgen/identitydb"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -61,13 +62,18 @@ func TestWecomSnapshot(t *testing.T) {
 	if d.reads != 2 {
 		t.Fatal("idempotency failed", d.reads)
 	}
+	human := decodePayload[obj](t, h.ok(t, viewer, read, obj{}).Data)
 	summary, err := h.callWith(t, viewer, read, obj{}, "tool-read", c.OriginAPI)
-	if err != nil {
-		t.Fatal(err)
-	}
+	succeeded(t, summary, err)
 	aggregate := decodePayload[obj](t, summary.Data)
 	if aggregate["memberCount"] != float64(1) || len(aggregate["members"].([]any)) != 0 || len(aggregate["departments"].([]any)) != 0 {
-		t.Fatal("automated read included directory rows")
+		t.Fatal("external API read included directory rows")
+	}
+	result, err := h.callWith(t, viewer, read, obj{}, "agent-read", c.OriginAgent)
+	succeeded(t, result, err)
+	projected := decodePayload[obj](t, result.Data)
+	if projected["memberCount"] != float64(1) || len(projected["members"].([]any)) != 1 || len(projected["departments"].([]any)) != 2 || !reflect.DeepEqual(projected, human) {
+		t.Fatal("agent read a different directory, plan or digest")
 	}
 	q := identitydb.New(h.pool)
 	stored, err := q.WecomSnapshot(t.Context(), identitydb.WecomSnapshotParams{TenantID: "tenant-a", CorpKey: "corp", ConnectionKey: "app"})

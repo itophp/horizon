@@ -58,6 +58,11 @@ func (p catalogService) entries() []registry.Entry {
 	for i := range records {
 		d := &records[i].Definition
 		d.Entity = catalogEntity
+		switch d.Name {
+		case catalogName(p.kind, "get"), catalogName(p.kind, "create"), catalogName(p.kind, "update"), catalogName(p.kind, "setActive"):
+			d.ObjectKey = p.kind
+			d.ObjectEvents = d.SuccessEvents
+		}
 		d.Entities = []string{catalogEntity}
 	}
 	return records

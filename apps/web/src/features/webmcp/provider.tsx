@@ -26,7 +26,11 @@ import {
   type AgentClient,
 } from "@/lib/webmcp/connection";
 import { ApiError } from "@/api/client/request";
-import { findWebMcpRoute, webMcpRoutes } from "@/lib/webmcp/routes";
+import {
+  findWebMcpRoute,
+  navigableWebMcpRoute,
+  webMcpRoutes,
+} from "@/lib/webmcp/routes";
 import { WebMcpRuntimeBindings } from "./runtime-bindings";
 
 export type ConnectionStatus =
@@ -240,9 +244,7 @@ export function usePageTools(tools: PageTool[]) {
     return () => cleanup.forEach((remove) => remove());
   }, [connection, tools, session.permissions]);
 }
-const navigationRoutes = webMcpRoutes.filter(
-  (route) => route.connected && !route.path.includes(":"),
-);
+const navigationRoutes = webMcpRoutes.filter((route) => route.connected);
 function WorkspaceTools() {
   const session = useSession();
   const location = useLocation();
@@ -268,10 +270,10 @@ function WorkspaceTools() {
     ),
     pageTool(
       "baseline_navigate",
-      "Navigate to a permitted workspace route. Use page-specific tools after navigation.",
+      "Navigate to a permitted page only when asked to open it. Replace route parameters with authorized IDs. For a business operation use the corresponding capability and report its receipt.",
       z.object({ path: z.string().min(1) }).strict(),
       ({ path }) => {
-        const route = navigationRoutes.find((item) => item.path === path);
+        const route = navigableWebMcpRoute(path);
         if (!route) throw new Error("not_found");
         if (route.permission && !session.permissions.includes(route.permission))
           throw new Error("forbidden");

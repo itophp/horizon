@@ -19,8 +19,8 @@ const (
 
 func addSelectionFields(specs ...*c.Schema) {
 	id := c.Int(1, 1<<53-1)
-	choices := c.ConfidentialField(arrayOf(syncObject(map[string]*c.Schema{"nodeId": c.Text(), "accountIds": arrayOf(id)})))
-	additionalCopies := c.ConfidentialField(arrayOf(id))
+	choices := c.BusinessField(arrayOf(syncObject(map[string]*c.Schema{"nodeId": c.Text(), "accountIds": arrayOf(id)})))
+	additionalCopies := c.BusinessField(arrayOf(id))
 	for _, spec := range specs {
 		spec.Properties["approverChoices"] = choices
 		spec.Properties["additionalCcAccountIds"] = additionalCopies
@@ -31,7 +31,7 @@ func addSelectionFields(specs ...*c.Schema) {
 func (p Plugin) applyEntries() []registry.Entry {
 	id := c.Int(1, 1<<53-1)
 	token := c.Str(1, 128)
-	values := &c.Schema{Type: "object", AdditionalProperties: true, Confidential: true}
+	values := &c.Schema{Type: "object", AdditionalProperties: true, BusinessData: true}
 	node := c.Object(map[string]*c.Schema{"name": c.Text(), "nodeId": c.Text(), "conditional": c.Bool(), "part": id, "parts": id, "mode": c.Enum("single", "any", "all"), "accountIds": arrayOf(id), "names": arrayOf(c.Text())}, "mode", "accountIds", "names")
 	previewOut := c.Object(map[string]*c.Schema{
 		"previewId": token, "draftId": token, "expectedRevision": id, "templateCode": c.Text(), "version": id,

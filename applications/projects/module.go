@@ -78,6 +78,18 @@ func (m *Module) Entries() []registry.Entry {
 			},
 		}})
 	}
+	// The batch receipt is keyed by the operator, not by an assigned task.
+	for i := range entries {
+		d := &entries[i].Definition
+		switch d.Name {
+		case "project.get", "project.create", "project.create.persist", "project.import.commit",
+			"project.update", "project.status.change", "project.owner.transfer",
+			"project.plan.get", "project.plan.create", "project.plan.update", "project.plan.status.change",
+			"project.task.get", "project.task.create", "project.task.update", "project.task.status.change", "project.task.assign":
+			d.ObjectKey = d.Entity
+			d.ObjectEvents = d.SuccessEvents
+		}
+	}
 	return entries
 }
 

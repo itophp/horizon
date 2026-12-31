@@ -18,10 +18,10 @@ func TestCheckinRuleBoundaries(t *testing.T) {
 			t.Fatal(d.Name)
 		}
 		if d.Name == checkinRulePrefix+"save" {
-			if !d.Input.Properties["config"].Confidential || !d.Idempotency.Required || !slices.Equal(d.SuccessEvents, []string{checkinRuleSaved}) || !slices.Equal(d.Writes, []string{checkinRuleEntity, checkinRevisionEntity}) {
+			if !d.Input.Properties["config"].BusinessData || d.Input.HasConfidentialFields() || !d.Idempotency.Required || !slices.Equal(d.SuccessEvents, []string{checkinRuleSaved}) || !slices.Equal(d.Writes, []string{checkinRuleEntity, checkinRevisionEntity}) {
 				t.Fatal("unsafe check-in write")
 			}
-		} else if !d.Output.HasConfidentialFields() || !d.TransientResult {
+		} else if !d.Output.HasSensitiveFields() || d.Output.HasConfidentialFields() || !d.TransientResult {
 			t.Fatal("unprotected read", d.Name)
 		}
 	}

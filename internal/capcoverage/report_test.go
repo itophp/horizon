@@ -75,7 +75,7 @@ func TestCurrentSourcesAndEntityReview(t *testing.T) {
 	}
 	reg := registry.New([]registry.Entry{
 		definition("1.0.0", []contracts.Origin{contracts.OriginAgent, contracts.OriginHumanUI}),
-		definition("1.1.0", []contracts.Origin{contracts.OriginHumanUI}),
+		definition("1.1.0", []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}),
 	})
 	if err := reg.Err(); err != nil {
 		t.Fatal(err)
@@ -85,12 +85,12 @@ func TestCurrentSourcesAndEntityReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.CheckRegistry(reg, func(string) (string, bool) { return "", false }, nil)
-	if len(r.Findings) != 1 || r.Findings[0].Reason != "undeclared_entity" || !slices.Equal(r.Actions[0].Selected, []string{"agent"}) || !slices.Equal(r.Actions[1].Selected, []string{"human-ui"}) {
+	if len(r.Findings) != 1 || r.Findings[0].Reason != "undeclared_entity" || len(r.Actions[0].Selected) != 0 || !slices.Equal(r.Actions[1].Selected, []string{"human-ui", "agent"}) {
 		t.Fatal(r.Actions, r.Findings)
 	}
 	r.CheckFixture(Fixture{
 		r.Actions[0].Ref: {Admin: "WA", Reader: "-", Contract: r.Actions[0].Contract, Reason: "pinned"},
-		r.Actions[1].Ref: {Admin: "W", Reader: "-", Contract: r.Actions[1].Contract, Reason: "current"},
+		r.Actions[1].Ref: {Admin: "WA", Reader: "-", Contract: r.Actions[1].Contract, Reason: "current"},
 	})
 	if len(r.Findings) != 2 || r.Findings[1].Reason != "ineligible_source" || r.Actions[1].Expected.Reason != "current" {
 		t.Fatal(r.Findings)
@@ -121,6 +121,24 @@ func TestCatalogDigestTracksPrivateRetrievalInputs(t *testing.T) {
 		change(&copy)
 		if baseline == hash(copy, second) {
 			t.Fatal("trials from different catalogs cannot share evidence")
+		}
+	}
+}
+
+func TestCredentialOutputNeedsSecureDeliveryInsteadOfToolExclusion(t *testing.T) {
+	for _, tc := range []struct {
+		secured  bool
+		channels string
+		want     int
+	}{{false, "WA", 1}, {true, "WA", 0}, {true, "WAM", 1}} {
+		a := Action{Ref: "issue@1", Selected: []string{"human-ui", "agent"}, Restrictions: []string{"protected_output"}}
+		if tc.secured {
+			a.Restrictions = append(a.Restrictions, "secure_form")
+		}
+		r := Report{Actions: []Action{a}}
+		r.CheckFixture(Fixture{a.Ref: {Admin: tc.channels}})
+		if len(r.Findings) != tc.want {
+			t.Fatalf("credential delivery %+v: %v", tc, r.Findings)
 		}
 	}
 }
