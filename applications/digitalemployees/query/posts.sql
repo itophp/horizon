@@ -92,10 +92,20 @@ JOIN cap_events e ON e.tenant_id=p.tenant_id AND e.created_at>=p.enabled_at
 -- Publication can be delayed. A write made before delegation must not
 -- become eligible just because the relay caught up after activation.
 JOIN cap_outbox o ON o.tenant_id=e.tenant_id AND o.event_id=e.event_id AND o.created_at>=p.enabled_at
+-- Only a committed invocation of the exact producer version qualifies. Apply
+-- the route before pagination so unrelated records cannot starve a subscriber.
+JOIN cap_invocations v ON v.tenant_id=o.tenant_id AND v.invocation_id=o.invocation_id
+ AND (sqlc.arg(routes)::jsonb -> (p.config->>'source') -> e.event_type) ? (v.capability || '@' || v.capability_version)
 WHERE p.enabled AND NOT EXISTS (
  SELECT 1 FROM digital_employee_runs r WHERE r.tenant_id=p.tenant_id AND r.post_id=p.id
  AND r.trigger_kind='event' AND r.event_key=e.event_id)
 ORDER BY e.id,p.id LIMIT 100;
+
+-- name: SourceProducer :one
+SELECT o.event_type,v.capability,v.capability_version
+FROM cap_outbox o
+JOIN cap_invocations v ON v.tenant_id=o.tenant_id AND v.invocation_id=o.invocation_id
+WHERE o.tenant_id=$1 AND o.event_id=$2 AND o.aggregate_type=$3 AND o.aggregate_id=$4;
 
 -- name: DuePosts :many
 SELECT p.tenant_id,p.id,p.revision FROM digital_employee_posts p

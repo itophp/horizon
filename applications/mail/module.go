@@ -70,8 +70,12 @@ func (m *Module) Entries() []registry.Entry {
 	}
 	for i := range entries {
 		d := &entries[i].Definition
-		// Message submission identifies an outbound delivery, not a message.
-		if d.Entity == "mail_mailbox" || (d.Entity == "mail_message" && len(d.SuccessEvents) == 1 && d.SuccessEvents[0] == MessageReadEvent) {
+		// Personal mailbox queries do not resolve shared mailbox IDs.
+		// Message submission identifies a delivery, not a message.
+		switch d.Name {
+		case "mail.mailbox.get", "mail.mailbox.onboard", "mail.mailbox.update", "mail.mailbox.enable", "mail.mailbox.disable",
+			"mail.message.get", "mail.message.analyze", "mail.message.translate", "mail.message.flag.update":
+			d.ObjectKey = d.Entity
 			d.ObjectEvents = d.SuccessEvents
 		}
 	}

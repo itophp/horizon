@@ -76,7 +76,16 @@ func (m *Module) Entries() []registry.Entry {
 		{Definition: m.runGetDefinition(), Handler: contracts.Handler{Execute: m.runGet}},
 	}
 	for i := range entries {
-		entries[i].Definition.ObjectEvents = entries[i].Definition.SuccessEvents
+		d := &entries[i].Definition
+		// Deleting a task still publishes the lifecycle event, but there
+		// is no live task for an event-triggered read.
+		switch d.Name {
+		case "automation.task.get", "automation.task.create", "automation.task.createService",
+			"automation.task.update", "automation.task.enable", "automation.task.disable",
+			"automation.run.get", "automation.run.now":
+			d.ObjectKey = d.Entity
+			d.ObjectEvents = d.SuccessEvents
+		}
 	}
 	return entries
 }

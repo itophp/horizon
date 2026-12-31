@@ -172,9 +172,17 @@ type Definition struct {
 	// declared so the registry can validate and so UI/tooling can show the
 	// closed loop before the capability ever runs.
 	SuccessEvents []string
+	// ObjectKey names the ID namespace within Entity. Both the producing
+	// action and a read that resolves its aggregate ID must opt in. Two
+	// record kinds in one table need distinct keys, even for a shared event.
+	ObjectKey string `json:",omitempty"`
+	// ReadEvents narrows an object query to the lifecycle stages at which
+	// that projection exists, e.g. a record available only after confirmation.
+	ReadEvents []string `json:",omitempty"`
 	// ObjectEvents is the subset whose aggregate is Entity and whose ID
 	// addresses that object. Batch receipts, other aggregates and events
 	// without a stable object key must not be used for object lookups.
+	// A deletion cannot be resolved through a live-record read.
 	ObjectEvents []string `json:",omitempty"`
 	Tags         []string
 	Executor     string
@@ -475,9 +483,30 @@ func (d Definition) Problems() []string {
 	if len(d.SuccessEvents) == 0 && !d.ReadOnly {
 		out = append(out, "write capabilities must declare at least one success event")
 	}
+	if d.ObjectKey != "" {
+		if d.Entity == "" || strings.TrimSpace(d.ObjectKey) != d.ObjectKey {
+			out = append(out, "an object key requires an entity and a nonblank namespace")
+		}
+		if d.ReadOnly {
+			var id *Schema
+			if d.Input != nil {
+				id = d.Input.Properties["id"]
+			}
+			if id == nil || (id.Type != "string" && id.Type != "integer") {
+				out = append(out, "object queries require a string or integer id")
+			}
+		} else if len(d.ObjectEvents) == 0 {
+			out = append(out, "an object producer must declare its addressable events")
+		}
+	}
+	for _, event := range d.ReadEvents {
+		if !d.ReadOnly || d.ObjectKey == "" || event == "" {
+			out = append(out, "read events require a keyed object query and named events")
+		}
+	}
 	for _, event := range d.ObjectEvents {
-		if event == "" || d.ReadOnly || d.Entity == "" || !containsName(d.SuccessEvents, event) {
-			out = append(out, "object events require a write with an entity and a declared success event")
+		if event == "" || d.ReadOnly || d.ObjectKey == "" || !containsName(d.SuccessEvents, event) {
+			out = append(out, "object events require a write with an object key and a declared success event")
 		}
 	}
 	if len(d.Entities) > 0 && !containsName(d.Entities, d.Entity) {

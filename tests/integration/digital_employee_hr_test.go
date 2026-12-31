@@ -20,6 +20,7 @@ import (
 	"horizon/applications/digitalemployees"
 	"horizon/deployment"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/outbox"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/runtime/transport"
@@ -30,7 +31,8 @@ import (
 
 // Requires the HR deployment and its isolated onboarding/approval fixture.
 // Keep the real Gateway, outbox and employee worker, without starting external integrations.
-func TestDigitalEmployeeHROnboarding(t *testing.T) {
+func newEmployeeHRFixture(t *testing.T) (*hireFixture, iamClient, func(context.Context), *gateway.Gateway) {
+	t.Helper()
 	f := newHire(t)
 	ctx := t.Context()
 	iam := identity.New(f.pool, false)
@@ -55,9 +57,44 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 	if len(reg.Workers) == 0 {
 		t.Fatal("digital employee worker missing from HR deployment")
 	}
+	var gw *gateway.Gateway
+	reg.AttachGateway = append(reg.AttachGateway, func(g *gateway.Gateway) { gw = g })
 	handler, start := transport.HandlerWithRegistration(app.System{}, core, reg, iam)
 	owner := loginTenantIAM(t, handler, f.rootAccount.Username, "tenant-a")
 	installDigitalEmployees(t, owner)
+	return f, owner, start, gw
+}
+
+func employeeHRIncoming(t *testing.T, f *hireFixture, gw *gateway.Gateway) []db.ListIncomingRow {
+	t.Helper()
+	routes, err := json.Marshal(gw.ObjectEventBindings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	incoming, err := db.New(f.pool).ListIncoming(t.Context(), routes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return incoming
+}
+
+func relayEmployeeHREvents(t *testing.T, f *hireFixture) {
+	t.Helper()
+	relay := outbox.NewRelay(f.pool, nil)
+	for {
+		n, err := relay.Once(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n == 0 {
+			return
+		}
+	}
+}
+
+func TestDigitalEmployeeHROnboarding(t *testing.T) {
+	f, owner, start, gw := newEmployeeHRFixture(t)
+	ctx := t.Context()
 
 	const source = "hr.onboarding.list@1.0.0"
 	const created, rescheduled = "hr.onboarding.created", "hr.onboarding.rescheduled"
@@ -146,7 +183,7 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 		"name": t.Name(), "role": "入职专员", "scope": "新建或改期的入职单", "goal": "核对预计到岗日期",
 		"criteria": "以最新安排为准", "limits": "只读", "mode": "main", "agents": agents,
 		"source": source, "allow": []string{source}, "deny": []string{}, "triggers": []string{"event"},
-		"events": []string{"project.created"},
+		"events": []string{"project.created"}, "parameters": hrObj{"until": day(2)},
 	}
 	trialReject(t, owner.invoke(t, "digitalEmployee.post.save", cfg, true), "invalid")
 	for _, ref := range []string{detail, source} {
@@ -159,16 +196,7 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 	// Publish an older unrelated case before enabling. A full-list lookup or
 	// replay of that event would send the wrong case to the model.
 	f.run(t, "hr.onboarding.create", hrObj{"profile": hrObj{}})
-	relay := outbox.NewRelay(f.pool, nil)
-	for {
-		n, err := relay.Once(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if n == 0 {
-			break
-		}
-	}
+	relayEmployeeHREvents(t, f)
 	trialWrite(t, owner, "post.enable", hrObj{"id": post, "revision": 1})
 	ready := f.approveProfile(t, profile)
 	var aggregate string
@@ -191,7 +219,7 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 		case <-tick.C:
 		}
 	}
-	checkDraft := func(event, expectedDate, review string) {
+	checkDraft := func(event, expectedDate, review string) int64 {
 		t.Helper()
 		var run int64
 		for {
@@ -225,7 +253,7 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 		}
 		// HR keeps query inputs private and results transient. Match the exact
 		// case lookup by its Gateway digest without requiring a plaintext audit.
-		digest := contracts.Digest(contracts.Input{"id": id})
+		digest := contracts.Digest(contracts.Input{"id": id, "until": day(2)})
 		var reads int
 		if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM cap_invocations WHERE tenant_id='tenant-a' AND account_id=$1
 			AND origin='agent' AND capability='hr.onboarding.list' AND capability_version='1.0.0' AND status='succeeded'
@@ -242,15 +270,23 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 		if draft()["review"] != review {
 			t.Fatalf("review missing for %s", event)
 		}
+		return run
 	}
 	checkDraft(created, day(1), "approved")
 	move := func(record hrObj, date string) hrObj {
 		return f.run(t, "hr.onboarding.reschedule", hrObj{"id": id, "revision": record["revision"], "arrivalDate": date, "reason": privateNote})
 	}
 	moved := move(ready, day(2))
-	checkDraft(rescheduled, day(2), "returned")
+	lastDraft := checkDraft(rescheduled, day(2), "returned")
 	trialWrite(t, owner, "post.pause", hrObj{"id": post, "revision": 2})
 	move(moved, day(3))
+	// The page still has counts and registration metadata, but the case
+	// is no longer in the subscribed range. The old draft must stay private.
+	filtered := f.run(t, "hr.onboarding.list", hrObj{"id": id, "until": day(2)})
+	if filtered["total"] != float64(0) || filtered["all"] == nil {
+		t.Fatal("expected empty onboarding page with counters")
+	}
+	trialReject(t, owner.invoke(t, "digitalEmployee.draft.get", hrObj{"id": lastDraft}, true), "forbidden")
 	for {
 		var published int
 		if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM cap_events WHERE tenant_id='tenant-a'
@@ -262,11 +298,157 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 		}
 		wait("reschedule after pause")
 	}
-	if incoming, err := db.New(f.pool).ListIncoming(ctx); err != nil || len(incoming) != 0 {
-		t.Fatalf("paused post has %d eligible events: %v", len(incoming), err)
+	if incoming := employeeHRIncoming(t, f, gw); len(incoming) != 0 {
+		t.Fatalf("paused post has %d eligible events", len(incoming))
 	}
 	runs := decodeData[hrObj](t, owner.invoke(t, "digitalEmployee.run.list", hrObj{}, true))
 	if runs["total"] != float64(2) || calls.Load() != 2 || f.writer.creates != 0 {
 		t.Fatalf("unexpected runs=%v calls=%d directory writes=%d", runs["total"], calls.Load(), f.writer.creates)
+	}
+}
+
+// Performance indicators and templates share an entity. Jobs and grades even
+// share the same event name. A post must only react to its own kind of record.
+func TestDigitalEmployeeHRObjectEvents(t *testing.T) {
+	f, owner, start, gw := newEmployeeHRFixture(t)
+	const indicator = "hr.indicator.get@1.0.0"
+	const template = "hr.performanceTemplate.get@1.0.0"
+	const job, grade = "hr.job.get@1.0.0", "hr.grade.get@1.0.0"
+	queries := []string{indicator, template, job, grade}
+	indirect := []string{"hr.agreement.get@1.0.0", "hr.payType.get@1.0.0", "hr.salary.get@1.0.0", "hr.salary.context@1.0.0"}
+	type observation struct {
+		Post  digitalemployees.PostConfig
+		Facts string
+	}
+	seen := make(chan observation, len(queries))
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req taskTestChat
+		var input observation
+		if json.NewDecoder(r.Body).Decode(&req) != nil || len(req.Messages) == 0 ||
+			json.Unmarshal([]byte(req.Messages[len(req.Messages)-1].Content), &input) != nil {
+			t.Error("missing event observation in model request")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		select {
+		case seen <- input:
+		default:
+			t.Error("unexpected extra event observation")
+		}
+		taskTestReply(t, w, req, "", nil, "已核对记录")
+	}))
+	defer model.Close()
+	saveAIConfig(t, owner, 0, hrObj{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "fixture-only"})
+	publishTeamTestAgent(t, owner, 1, "hr-record-observer", hrObj{"tools": slices.Concat(queries, indirect)})
+	agents := []string{"hr-record-observer@1"}
+	sources := decodeData[struct {
+		Items []struct {
+			Ref    string
+			Events []string
+		}
+	}](t, owner.invoke(t, "digitalEmployee.source.list", hrObj{"agents": agents}, true))
+	available := map[string][]string{}
+	for _, item := range sources.Items {
+		available[item.Ref] = item.Events
+	}
+	for _, ref := range indirect {
+		if events, ok := available[ref]; !ok || len(events) != 0 {
+			t.Fatalf("%s remains a query but cannot use an unrelated aggregate ID: offered=%v events=%v", ref, ok, events)
+		}
+	}
+	subscribe := func(ref, event, wrong string) int64 {
+		t.Helper()
+		if !slices.Contains(available[ref], event) || (wrong != "" && slices.Contains(available[ref], wrong)) {
+			t.Fatalf("unexpected subscriptions for %s: %v", ref, available[ref])
+		}
+		cfg := hrObj{
+			"name": "核查 " + ref, "role": "人事专员", "scope": "新增记录", "goal": "核对新增记录",
+			"criteria": "以最新资料为准", "limits": "只读", "mode": "main", "agents": agents,
+			"source": ref, "allow": []string{ref}, "deny": []string{}, "triggers": []string{"event"},
+		}
+		if wrong != "" {
+			cfg["events"] = []string{wrong}
+			trialReject(t, owner.invoke(t, "digitalEmployee.post.save", cfg, true), "invalid")
+		}
+		cfg["events"] = []string{event}
+		id := trialWrite(t, owner, "post.save", cfg)
+		trialWrite(t, owner, "post.enable", hrObj{"id": id, "revision": 1})
+		return id
+	}
+	const newIndicator, newTemplate = "hr.indicator.created", "hr.performanceTemplate.created"
+	posts := map[string]int64{
+		indicator: subscribe(indicator, newIndicator, newTemplate),
+		template:  subscribe(template, newTemplate, newIndicator),
+		job:       subscribe(job, "hr.catalog.created", ""),
+		grade:     subscribe(grade, "hr.catalog.created", ""),
+	}
+	human := map[string]hrObj{}
+	create := func(ref string, input hrObj) {
+		t.Helper()
+		read := strings.TrimSuffix(ref, "@1.0.0")
+		record := f.run(t, strings.TrimSuffix(read, ".get")+".create", input)
+		human[ref] = f.run(t, read, hrObj{"id": record["id"]})
+	}
+	create(grade, hrObj{"code": "G1", "name": "初级"})
+	create(job, hrObj{"code": "OP", "name": "操作员"})
+	create(indicator, hrObj{"definition": hrObj{
+		"name": "Quality", "scope": "Assembly", "ownerId": f.manager, "source": "Quality register",
+		"window": "Current review period", "unit": "%", "direction": "lower", "target": "0",
+		"scoring": "Check the approved bands", "lowerLimit": "0", "upperLimit": "100", "weightBps": 10000, "evidence": "Signed report",
+	}})
+	create(template, hrObj{"definition": hrObj{
+		"name": "Review", "scope": "Operators", "cycle": "monthly",
+		"indicators": []any{hrObj{"versionId": human[indicator]["versionId"], "weightBps": 10000}},
+	}})
+
+	// Publish the whole batch before starting the consumer so both kinds
+	// are available on its first scan, in either order.
+	relayEmployeeHREvents(t, f)
+	incoming := employeeHRIncoming(t, f, gw)
+	if len(incoming) != len(posts) {
+		t.Fatalf("expected one delivery per post, got %d deliveries for %d posts", len(incoming), len(posts))
+	}
+	for ref, id := range posts {
+		if !slices.ContainsFunc(incoming, func(e db.ListIncomingRow) bool {
+			return e.ID == id && e.AggregateID == human[ref]["id"]
+		}) {
+			t.Fatalf("wrong event selected for %s", ref)
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 75*time.Second)
+	defer cancel()
+	start(ctx)
+	for {
+		var total, succeeded, failed int
+		if err := f.pool.QueryRow(ctx, `SELECT count(*),count(*) FILTER (WHERE state='succeeded'),
+			count(*) FILTER (WHERE state NOT IN ('queued','running','succeeded'))
+			FROM digital_employee_runs WHERE tenant_id='tenant-a' AND trigger_kind='event'`).Scan(&total, &succeeded, &failed); err != nil {
+			t.Fatal(err)
+		}
+		if total > len(queries) || failed > 0 {
+			t.Fatalf("cross-kind or failed event runs: total=%d succeeded=%d failed=%d", total, succeeded, failed)
+		}
+		if succeeded == len(queries) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("waiting for four records: total=%d succeeded=%d", total, succeeded)
+		case <-time.After(150 * time.Millisecond):
+		}
+	}
+	for range queries {
+		select {
+		case input := <-seen:
+			ref := input.Post.Source
+			want, ok := human[ref]
+			var got hrObj
+			if !ok || input.Post.Parameters["id"] != want["id"] || json.Unmarshal([]byte(input.Facts), &got) != nil || !reflect.DeepEqual(got, want) {
+				t.Fatalf("unexpected event query or different delegated projection for %s", ref)
+			}
+			delete(human, ref)
+		default:
+			t.Fatal("event completed without forwarding a record to the model")
+		}
 	}
 }

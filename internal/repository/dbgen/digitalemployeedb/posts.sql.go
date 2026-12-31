@@ -312,6 +312,8 @@ JOIN cap_events e ON e.tenant_id=p.tenant_id AND e.created_at>=p.enabled_at
  AND e.aggregate_type=p.config->>'sourceEntity' AND e.aggregate_id<>'' AND p.config->'events' ? e.event_type
  AND (p.config#>>'{parameters,id}' IS NULL OR p.config#>>'{parameters,id}'=e.aggregate_id)
 JOIN cap_outbox o ON o.tenant_id=e.tenant_id AND o.event_id=e.event_id AND o.created_at>=p.enabled_at
+JOIN cap_invocations v ON v.tenant_id=o.tenant_id AND v.invocation_id=o.invocation_id
+ AND ($1::jsonb -> (p.config->>'source') -> e.event_type) ? (v.capability || '@' || v.capability_version)
 WHERE p.enabled AND NOT EXISTS (
  SELECT 1 FROM digital_employee_runs r WHERE r.tenant_id=p.tenant_id AND r.post_id=p.id
  AND r.trigger_kind='event' AND r.event_key=e.event_id)
@@ -332,8 +334,10 @@ type ListIncomingRow struct {
 
 // Publication can be delayed. A write made before delegation must not
 // become eligible just because the relay caught up after activation.
-func (q *Queries) ListIncoming(ctx context.Context) ([]ListIncomingRow, error) {
-	rows, err := q.db.Query(ctx, listIncoming)
+// Only a committed invocation of the exact producer version qualifies. Apply
+// the route before pagination so unrelated records cannot starve a subscriber.
+func (q *Queries) ListIncoming(ctx context.Context, routes []byte) ([]ListIncomingRow, error) {
+	rows, err := q.db.Query(ctx, listIncoming, routes)
 	if err != nil {
 		return nil, err
 	}
@@ -888,6 +892,38 @@ func (q *Queries) SetSchedule(ctx context.Context, arg SetScheduleParams) error 
 		arg.ReviewAt,
 	)
 	return err
+}
+
+const sourceProducer = `-- name: SourceProducer :one
+SELECT o.event_type,v.capability,v.capability_version
+FROM cap_outbox o
+JOIN cap_invocations v ON v.tenant_id=o.tenant_id AND v.invocation_id=o.invocation_id
+WHERE o.tenant_id=$1 AND o.event_id=$2 AND o.aggregate_type=$3 AND o.aggregate_id=$4
+`
+
+type SourceProducerParams struct {
+	TenantID      string
+	EventID       string
+	AggregateType string
+	AggregateID   string
+}
+
+type SourceProducerRow struct {
+	EventType         string
+	Capability        string
+	CapabilityVersion string
+}
+
+func (q *Queries) SourceProducer(ctx context.Context, arg SourceProducerParams) (SourceProducerRow, error) {
+	row := q.db.QueryRow(ctx, sourceProducer,
+		arg.TenantID,
+		arg.EventID,
+		arg.AggregateType,
+		arg.AggregateID,
+	)
+	var i SourceProducerRow
+	err := row.Scan(&i.EventType, &i.Capability, &i.CapabilityVersion)
+	return i, err
 }
 
 const supersedeEvent = `-- name: SupersedeEvent :exec

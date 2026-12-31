@@ -30,7 +30,14 @@ func New(pool *pgxpool.Pool) *Module { return &Module{Pool: pool} }
 func (m *Module) Entries() []registry.Entry {
 	var entries []registry.Entry
 	for _, d := range postDefinitions() {
-		d.ObjectEvents = d.SuccessEvents
+		// Removal leaves no live post. Internal progress callbacks can be
+		// keyed by either a post or a run and cannot serve as object events.
+		switch d.Name {
+		case prefix + "post.get", prefix + "post.create", prefix + "post.save", prefix + "post.enable", prefix + "post.pause",
+			prefix + "run.get", prefix + "run.start", prefix + "draft.get", prefix + "draft.review", prefix + "task.complete":
+			d.ObjectKey = d.Entity
+			d.ObjectEvents = d.SuccessEvents
+		}
 		h := contracts.Handler{}
 		if d.Name == prefix+"draft.review" {
 			h.Execute = m.review

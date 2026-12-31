@@ -6,8 +6,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,9 +18,11 @@ import (
 	"horizon/applications/digitalemployees"
 	genai "horizon/foundation/gen/ai"
 	gencapability "horizon/foundation/gen/capability"
+	"horizon/foundation/kernel/outbox"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
+	db "horizon/internal/repository/dbgen/digitalemployeedb"
 )
 
 func TestDigitalEmployeeAgentPosts(t *testing.T) {
@@ -241,5 +245,72 @@ func TestDigitalEmployeeLivePollAndReview(t *testing.T) {
 	var count int
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM digital_employee_drafts").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("drafts still present after removal: %d %v", count, err)
+	}
+}
+
+func TestDigitalEmployeeRemovedObject(t *testing.T) {
+	type data = map[string]any
+	ctx := t.Context()
+	owner, pool, admin := digitalEmployeeFixture(t)
+	const read, removed, saved = "digitalEmployee.post.get@1.0.0", "digitalEmployee.post.removed", "digitalEmployee.post.saved"
+	const task = "automation.task.get@1.0.0"
+	saveAIConfig(t, owner, 0, data{"agent.enabled": true, "aiModels.deepseek.baseUrl": "http://127.0.0.1:1/v1", "aiModels.deepseek.token": "local-only"})
+	publishTeamTestAgent(t, owner, 1, "lifecycle-reader", data{"tools": []string{read, task}})
+	agents := []string{"lifecycle-reader@1"}
+	cfg := data{"name": t.Name(), "role": "Reviewer", "scope": "Post changes", "goal": "Summarize", "criteria": "State", "limits": "Read only", "mode": "main", "agents": agents, "triggers": []string{"event"}, "deny": []string{}}
+	for _, pair := range []struct{ ref, live, gone string }{{task, "automation.task.created", "automation.task.deleted"}, {read, saved, removed}} {
+		result := decodeData[struct {
+			Items []struct {
+				Ref    string
+				Events []string
+			}
+		}](t, owner.invoke(t, "digitalEmployee.source.list", data{"agents": agents, "keyword": pair.ref}, true))
+		if len(result.Items) != 1 || result.Items[0].Ref != pair.ref || !slices.Contains(result.Items[0].Events, pair.live) || slices.Contains(result.Items[0].Events, pair.gone) {
+			t.Fatalf("unexpected lifecycle bindings for %s: %v", pair.ref, result.Items)
+		}
+		cfg["source"], cfg["allow"], cfg["events"] = pair.ref, []string{pair.ref}, []string{pair.gone}
+		trialReject(t, owner.invoke(t, "digitalEmployee.post.save", cfg, true), "invalid")
+	}
+	cfg["events"] = []string{saved}
+	target := trialWrite(t, owner, "post.save", cfg)
+	cfg["name"] = "Subscription"
+	post := trialWrite(t, owner, "post.save", cfg)
+	trialWrite(t, owner, "post.enable", data{"id": post, "revision": 1})
+	trialWrite(t, owner, "post.remove", data{"id": target, "revision": 1})
+	trialReject(t, owner.invoke(t, "digitalEmployee.post.get", data{"id": target}, true), "not_found")
+	cfg["name"] = "Visible post"
+	live := trialWrite(t, owner, "post.save", cfg)
+	relay := outbox.NewRelay(pool, nil)
+	for {
+		n, err := relay.Once(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n == 0 {
+			break
+		}
+	}
+	var emitted bool
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cap_events WHERE tenant_id='tenant-a' AND event_type=$1 AND aggregate_id=$2)`, removed, fmt.Sprint(target)).Scan(&emitted); err != nil || !emitted {
+		t.Fatalf("business deletion must still be published: %v", err)
+	}
+	routes, err := json.Marshal(projectHarnessForPool(t, pool, admin).gw.ObjectEventBindings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Reproduce a legacy mixed subscription on the actual saved post. Only
+	// the obsolete configuration is simulated, and it never commits.
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE digital_employee_posts SET config=jsonb_set(config,'{events}',(config->'events')||to_jsonb($2::text)) WHERE tenant_id='tenant-a' AND id=$1`, post, removed)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatalf("legacy binding: %v", err)
+	}
+	rows, err := db.New(tx).ListIncoming(ctx, routes)
+	if err != nil || len(rows) != 1 || rows[0].ID != post || rows[0].EventType != saved || rows[0].AggregateID != fmt.Sprint(live) {
+		t.Fatalf("expected only the live object, got %v, %v", rows, err)
 	}
 }

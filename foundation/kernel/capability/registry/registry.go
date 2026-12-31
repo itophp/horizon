@@ -68,6 +68,7 @@ func New(entries []Entry) *Registry {
 		}
 		entry.Definition.SuccessEvents = slices.Clone(definition.SuccessEvents)
 		entry.Definition.ObjectEvents = slices.Clone(definition.ObjectEvents)
+		entry.Definition.ReadEvents = slices.Clone(definition.ReadEvents)
 		entry.Definition.AllowedOrigins = slices.Clone(definition.AllowedOrigins)
 		entry.Definition.SecureInputFields = slices.Clone(definition.SecureInputFields)
 		entry.Definition.RowFilterAttributes = slices.Clone(definition.RowFilterAttributes)

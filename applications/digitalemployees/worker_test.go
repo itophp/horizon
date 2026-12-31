@@ -2,6 +2,7 @@ package digitalemployees
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"testing/synctest"
@@ -11,6 +12,59 @@ import (
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/identity"
 )
+
+func TestObservationShapes(t *testing.T) {
+	type row struct {
+		ID int64 `json:"id"`
+	}
+	for _, test := range []struct {
+		name  string
+		data  any
+		facts string
+		empty bool
+	}{
+		{"null", nil, "null", true},
+		{"empty object", map[string]any{}, "{}", true},
+		{"empty collection", map[string]any{"items": []row{}}, `{"items":[]}`, true},
+		{"empty page", map[string]any{"items": []row{}, "total": 0}, `{"items":[],"total":0}`, true},
+		{"empty numbered page", map[string]any{"items": []row{}, "page": 2, "pageSize": 20, "total": 5}, `{"items":[],"page":2,"pageSize":20,"total":5}`, true},
+		{"empty cursor page", map[string]any{"items": []row{}, "nextCursor": "", "hasMore": false}, `{"hasMore":false,"items":[],"nextCursor":""}`, true},
+		{"no authorized rows with counters", map[string]any{"items": []row{}, "all": 0, "registration": true}, `{"all":0,"items":[],"registration":true}`, true},
+		{"null collection", map[string]any{"items": []row(nil), "total": 0}, `{"items":null,"total":0}`, true},
+		{"scalar items", map[string]any{"items": 0}, `{"items":0}`, false},
+		{"object", row{42}, `{"id":42}`, false},
+		{"page", map[string]any{"items": []row{{42}}}, `{"items":[{"id":42}]}`, false},
+		{"empty array", []*row{}, "[]", true},
+		{"typed array", []*row{{9007199254740993}}, `[{"id":9007199254740993}]`, false},
+		{"ordered nested array", json.RawMessage(`[2,[1],false]`), `[2,[1],false]`, false},
+		{"false", false, "false", false},
+		{"zero", 0, "0", false},
+		{"string", "", `""`, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			data, err := normalizeObservation(test.data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			facts, err := json.Marshal(data)
+			if err != nil || string(facts) != test.facts || emptyObservation(data, contracts.Definition{}) != test.empty {
+				t.Fatalf("facts=%s empty=%v err=%v", facts, emptyObservation(data, contracts.Definition{}), err)
+			}
+		})
+	}
+	detail := contracts.Definition{ObjectKey: "batch", Output: contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 100)}, "id")}
+	record := map[string]any{"items": []any{}, "id": json.Number("42"), "status": "committed", "total": 0}
+	if emptyObservation(record, detail) || !emptyObservation(record, contracts.Definition{}) {
+		t.Fatal("only an identified detail can have empty child rows")
+	}
+	delete(record, "id")
+	if !emptyObservation(record, detail) {
+		t.Fatal("an invisible object cannot be recovered from metadata")
+	}
+	if _, err := normalizeObservation(json.RawMessage("[")); err == nil {
+		t.Fatal("invalid observation was accepted")
+	}
+}
 
 func runTarget(tenant string) (string, contracts.Input) {
 	return tenant, contracts.Input{"id": int64(7), "action": "claim"}

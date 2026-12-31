@@ -19,7 +19,7 @@ func TestSourceEventsRequireAnObjectKey(t *testing.T) {
 		Layer: contracts.LayerAtomic, Idempotency: contracts.Idempotency{Required: true, Scope: "tenant"},
 		Executor: "go:create", Input: contracts.Object(nil), Output: contracts.Object(nil),
 		SuccessEvents: []string{created, "example.template.created", "example.batch.completed"},
-		ObjectEvents:  []string{created},
+		ObjectKey:     "record", ObjectEvents: []string{created},
 	}
 	r := registry.New([]registry.Entry{{Definition: write, Handler: contracts.Handler{
 		Execute: func(context.Context, contracts.Input) (contracts.Output, error) {
@@ -31,11 +31,30 @@ func TestSourceEventsRequireAnObjectKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := &Gateway{registry: r}
-	source := contracts.Definition{ReadOnly: true, Entity: write.Entity, Application: write.Application, Installation: write.Installation}
+	source := contracts.Definition{ReadOnly: true, ObjectKey: write.ObjectKey, Entity: write.Entity, Application: write.Application, Installation: write.Installation}
 	if got := g.SourceEvents(source); !slices.Equal(got, []string{created}) {
 		t.Fatalf("object subscriptions: %v", got)
 	}
+	if !g.MatchesObjectEvent(source, created, write.Key()) || g.MatchesObjectEvent(source, created, write.Name+"@2.0.0") ||
+		g.MatchesObjectEvent(source, "example.template.created", write.Key()) {
+		t.Fatal("dispatch must match the exact producer, event and version")
+	}
+	unrelated := write
+	unrelated.Name, unrelated.ObjectKey = "example.grade.create", "grade"
+	late := write
+	late.Name, late.ObjectEvents = "example.record.confirm", []string{"example.record.confirmed"}
+	filtered := source
+	filtered.ReadEvents = []string{"example.record.confirmed"}
+	bindings := sourceProducers(filtered, []contracts.Definition{unrelated, write, late})
+	if len(bindings) != 1 || !slices.Equal(bindings["example.record.confirmed"], []string{late.Key()}) {
+		t.Fatalf("read stage: %v", bindings)
+	}
+	if got := sourceProducers(source, []contracts.Definition{unrelated, write})[created]; !slices.Equal(got, []string{write.Key()}) {
+		t.Fatalf("same event emitted by another object kind: %v", got)
+	}
 	for _, change := range []func(*contracts.Definition){
+		func(d *contracts.Definition) { d.ObjectKey = "" },
+		func(d *contracts.Definition) { d.ObjectKey = "other-kind" },
 		func(d *contracts.Definition) { d.Installation = "other" },
 		func(d *contracts.Definition) { d.Entity = "example_template" },
 		func(d *contracts.Definition) { d.Application = "other" },
