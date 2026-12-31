@@ -12,7 +12,7 @@
 
 shadcn CLI 4.23.0 按当前官方 Vite 流程初始化（base-nova / Base UI），组件源码纳入 components/ui。components.json 为唯一 Registry 与路径配置，新增组件使用 pnpm --filter @baseline/web exec shadcn add <component>。当前 button/card/input/table 已用于示例。官方 registry 不需要额外凭证；尚未安装全局 MCP，CLI 保持可重复使用。
 
-Tailwind 4 Vite 插件，基础 tokens 在 styles/index.css，后台在 styles/admin.css 中统一覆盖。/foundation 技术示例使用中性色背景、白色内容面板、蓝色主要动作；后台按下文现行基准使用浅/暗主题和中性主操作配色。统一 --primary / --background / --foreground / --radius，不在每页定义独立体系。Geist 字体通过 npm 本地打包，没有运行时字体 CDN。
+Tailwind 4 使用 Vite 插件。PC 入口按顺序加载 [基础样式](../apps/web/src/styles/index.css)、[共享后台样式](../apps/web/src/styles/admin.css)和 [PC 主题](../apps/web/src/styles/desktop.css)。移动端复用前两层并加载自己的主题。业务组件引用语义变量，避免按页面定义色板。Geist 字体通过 npm 本地打包，无运行时字体 CDN。
 
 /foundation 技术示例的桌面布局为 244px 侧栏、76px 顶栏、44px 主内容水平留白；1050px 以下示例卡片单列，640px 以下侧栏转顶部导航。保留 focus-visible、skip link、表单 label / aria-invalid / aria-describedby 和 live region。移动端 E2E 校验 390px 视口无水平溢出。
 
@@ -28,7 +28,11 @@ Tailwind 4 Vite 插件，基础 tokens 在 styles/index.css，后台在 styles/a
 
 ## 管理后台
 
-后台参考用户提供的深色 shadcn 仪表台：随主题切换的中性页面底色、黑灰租户、细边框面板、紧凑表格与固定侧栏，tokens 和布局集中在 styles/admin.css。ThemeProvider 管理 dark/light 与 baseline.theme，浅色使用同一结构和组件。登录页采用宽幅品牌区与约 322px 的紧凑表单，不把后台卡片密度搬到登录页。
+PC 后台使用中性底色和蓝色强调，保留 shadcn/ui、紧凑表格与固定侧栏。ThemeProvider 管理 dark/light 与 baseline.theme。两种主题使用相同组件和布局。登录页保留宽幅品牌区与约 322px 的紧凑表单。
+
+主操作、链接、导航当前项和焦点使用 `--primary` 或 `--ring`。浅色主色为 `#2164d4`，暗色主色为 `#8ab8ff`，实心按钮文字配对使用 `--primary-foreground`。选中背景使用 `--accent`，结合勾选、字重或指示线表达状态。保留成功、危险、授权与拒绝等业务语义色。弹窗和下拉浮层继承根主题。
+
+普通正文 14px，紧凑管理表格 13px，辅助信息 12px。常规控件圆角 6px，分组面板圆角 8px。普通表格由内容和单元格内边距决定行高。复杂表单沿用分组面板和已有的固定操作区，列表保持紧凑。
 
 管理页面使用同一 PageHeading、DataTable、EditorDialog、状态徽标及权限矩阵；统计只来自实际授权数据。Dialog、Checkbox、DropdownMenu 等采用 Base UI/shadcn 源码，前端 label/description/error 保持关联，错误不改变控件可访问名称。图标用 lucide，不依赖远程图片或字体。历史技术示例保留自己的 .app-shell 布局，后台不要复制其旧配色。
 
@@ -38,6 +42,6 @@ PageHeading 左侧使用 shadcn Breadcrumb 显示首页、可访问的父级页�
 
 后台外层统一使用侧栏底色；侧栏本身不画右边框。console-main 是独立的有边框内容面板，左上角 28px 圆角，固定在视口内；顶栏与页脚不参与正文滚动，只有 console-content 独立滚动。不要恢复 window 滚动或把圆角只画在顶栏上，否则正文滚动会盖住包裹式圆角。
 
-浅色主题的顶栏、正文滚动区和页脚统一使用白色面板色 `--app-panel`。
+PC 顶栏、卡片和页脚使用 `--app-panel`，正文滚动区使用 `--app-bg`。浅色主题以白色面板搭配 `#f4f6f9` 灰底，暗色主题以深色面板搭配更深的底色。
 
 Base UI Button 在项目中默认作为普通按钮使用；表单主提交动作显式声明 type="submit"，取消、添加行、预校验和工具动作使用 type="button"。新表单验证实际点击后调用生成 SDK 的行为，避免仅检查按钮渲染。

@@ -1,0 +1,497 @@
+/* Only the PC entry points load this sheet. Keep portals on the same theme
+   as the shell, including those mounted directly under body. */
+:root,
+.app-shell {
+  --app-bg: #f4f6f9;
+  --app-panel: #fff;
+  --app-sidebar: #f4f6f9;
+  --app-subtle: #f7f9fc;
+  --app-elevated: #edf1f6;
+  --app-hover: #e7eef8;
+  --app-ink: #202024;
+  --app-muted: #626b79;
+  --app-line: #dfe2e8;
+  --app-strong-line: #c6cedb;
+  --app-green: #14765a;
+  --primary: #2164d4;
+  --primary-foreground: #fff;
+  --accent: #eaf2ff;
+  --destructive: #bd293b;
+  --chart-1: #2164d4;
+  --chart-2: #108477;
+  --chart-3: #8055c7;
+  --chart-4: #c47810;
+  --chart-5: #c34778;
+  --radius: 6px;
+}
+
+:root.dark,
+:root.dark .app-shell {
+  --app-bg: #10141c;
+  --app-panel: #191f2a;
+  --app-sidebar: #121823;
+  --app-subtle: #1e2633;
+  --app-elevated: #263142;
+  --app-hover: #293952;
+  --app-ink: #edf1f8;
+  --app-muted: #aebacf;
+  --app-line: #323e50;
+  --app-strong-line: #485974;
+  --app-green: #63d6ae;
+  --primary: #8ab8ff;
+  --primary-foreground: #0d203e;
+  --accent: #20385c;
+  --destructive: #ff909c;
+  --chart-1: #8ab8ff;
+  --chart-2: #58cec0;
+  --chart-3: #bc9bff;
+  --chart-4: #ffc067;
+  --chart-5: #fa8fbc;
+}
+
+/* shadcn surfaces use background for dialogs and outline buttons too.
+   Only the workspace canvas uses the darker page color. */
+:root,
+.app-shell {
+  --background: var(--app-panel);
+  --foreground: var(--app-ink);
+  --card: var(--app-panel);
+  --card-foreground: var(--app-ink);
+  --popover: var(--app-panel);
+  --popover-foreground: var(--app-ink);
+  --secondary: var(--app-elevated);
+  --secondary-foreground: var(--app-ink);
+  --muted: var(--app-elevated);
+  --muted-foreground: var(--app-muted);
+  --accent-foreground: var(--primary);
+  --border: var(--app-line);
+  --input: var(--app-strong-line);
+  --ring: var(--primary);
+  --app-wash: var(--app-subtle);
+  --app-accent: var(--primary);
+  --app-danger: var(--destructive);
+  --sidebar: var(--app-sidebar);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --app-primary-hover: color-mix(in srgb, var(--primary) 88%, var(--app-ink));
+  --app-focus: 0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent);
+  --app-selected-line: color-mix(in srgb, var(--primary) 48%, var(--border));
+  --app-panel-radius: 8px;
+  accent-color: var(--primary);
+}
+
+.admin-app,
+.login-screen,
+.auth-loading-page {
+  font-size: 14px;
+}
+
+:root:not(.dark) .console-content {
+  background-color: var(--app-bg);
+}
+
+.console-topbar,
+.console-footer {
+  background: var(--app-panel);
+}
+
+.console-brand-mark,
+.console-nav-count,
+.gov-bell > span {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.console-nav a {
+  font-size: 14px;
+  padding-block: 8px;
+}
+
+.console-nav a.active,
+:root .menu-column a[aria-current="page"],
+.tree-node.selected,
+.view-toggle > button.active,
+.gov-tabs button[aria-selected="true"] {
+  color: var(--accent-foreground);
+  background: var(--accent);
+  font-weight: 600;
+}
+
+.console-nav a.active svg,
+:root .menu-column a[aria-current="page"] svg,
+.editor-tabs > button.active,
+.panel-tabs > [data-slot="tabs-trigger"]:is(:hover, [aria-selected="true"]),
+[data-slot="tabs-trigger"][aria-selected="true"],
+[data-slot="pagination-item"][aria-current="page"] {
+  color: var(--primary);
+}
+
+[data-slot="tabs-trigger"][aria-selected="true"]::after {
+  background: var(--primary);
+}
+
+.console-nav a.active {
+  box-shadow: inset 3px 0 var(--primary);
+}
+
+.overview-tabs > button,
+.permission-page-tabs > button,
+.admin-page-tabs > button,
+.panel-tabs > [data-slot="tabs-trigger"],
+.tree-node {
+  font-size: 13px;
+}
+
+.overview-tabs > button.active,
+.permission-page-tabs > button.active,
+.admin-page-tabs > button.active,
+:root .protocol-layout-tabs > .overview-tabs > [aria-selected="true"] {
+  color: var(--primary);
+  background: var(--app-panel);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(15 40 80 / 12%);
+}
+
+/* Leave compact sizes, icon buttons, composed controls and disabled states
+   to their components. Keep focus visible on inputs with custom borders. */
+[data-slot="button"].bg-primary:enabled:hover {
+  background-color: var(--app-primary-hover);
+}
+
+[data-slot="button"].border-border:enabled:hover,
+[data-slot="pagination-link"][aria-current="page"],
+[data-slot="select-item"][aria-selected="true"],
+[data-slot="combobox-item"][aria-selected="true"] {
+  color: var(--accent-foreground);
+  background-color: var(--accent);
+  border-color: var(--app-selected-line);
+}
+
+:is(.global-search, [data-slot="input-group"]):focus-within,
+:is(.editor-field, .list-search, .login-field, .password-input)
+  :is([data-slot="input"], [data-slot="textarea"]):focus-visible:not(
+    [aria-invalid="true"]
+  ) {
+  border-color: var(--ring);
+  box-shadow: var(--app-focus);
+}
+
+:is(.editor-field, .login-field, .password-input)
+  :is([data-slot="input"], [data-slot="textarea"]) {
+  background-color: var(--app-panel);
+  border-color: var(--input);
+  font-size: 14px;
+}
+
+.editor-field,
+.editor-field > label,
+.field-label,
+.editor-footer [data-slot="button"],
+.login-field,
+.password-label {
+  font-size: 14px;
+}
+
+.admin-dialog [data-slot="dialog-description"],
+.panel-heading p,
+.detail-grid dt,
+.console-footer,
+.password-label > button,
+.login-subtitle,
+.field-error {
+  font-size: 12px;
+}
+
+.field-error {
+  color: var(--destructive);
+}
+
+.password-label > button:hover {
+  text-decoration: underline;
+}
+
+.login-lock,
+.password-label > button {
+  color: var(--primary);
+}
+
+.login-story {
+  background: linear-gradient(135deg, var(--accent), var(--app-bg) 78%);
+}
+
+/* The shared login form pins these three properties in admin.css. */
+.login-submit {
+  background: var(--primary) !important;
+  color: var(--primary-foreground) !important;
+  font-size: 14px !important;
+}
+
+.login-submit:enabled:hover {
+  background: var(--app-primary-hover) !important;
+}
+
+.global-search > [data-slot="input-group-control"],
+.list-search [data-slot="input"],
+.toolbar-select,
+.admin-table-scroll table,
+.admin-table-scroll th,
+.admin-table-scroll td,
+.permission-hierarchy,
+.account-cell strong,
+.entity-name strong,
+.department-name strong {
+  font-size: 13px;
+}
+
+.account-cell small,
+.entity-name small,
+.department-name small,
+.permission-matrix-hint,
+.permission-matrix-status {
+  font-size: 12px;
+}
+
+.admin-table-scroll th {
+  font-weight: 550;
+  color: var(--app-muted);
+}
+
+.admin-table-scroll td {
+  padding-block: 8px;
+}
+
+.admin-table-scroll tbody tr:hover,
+[data-slot="table-body"] > [data-slot="table-row"]:hover {
+  background-color: color-mix(in srgb, var(--accent) 50%, var(--app-panel));
+}
+
+.admin-table-scroll tbody tr[data-selected="true"],
+[data-slot="table-body"] > [data-slot="table-row"][data-state="selected"] {
+  background-color: var(--accent);
+}
+
+.table-pagination {
+  color: var(--app-muted);
+}
+
+.console-shortcuts .shortcut-icon {
+  background: var(--accent);
+  color: var(--primary);
+}
+
+.console-shortcuts a:hover,
+.menu-column:focus-within {
+  border-color: var(--app-selected-line);
+}
+
+.menu-column,
+.console-shortcuts a,
+.stat-card,
+.protocol-page [data-slot="card"].rounded-xl {
+  border-radius: var(--app-panel-radius);
+}
+
+.protocol-page [data-slot="card"].ring-foreground\/10 {
+  --tw-ring-color: var(--border);
+}
+
+.panel-heading h2,
+.editor-section-heading h3,
+.cr-card h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Section markers use an inset shadow to preserve the form label grid. */
+.form-panel > .panel-heading h2,
+.detail-sections h3,
+.editor-section-heading h3,
+.cr-card h2 {
+  padding-inline-start: 10px;
+  box-shadow: inset 3px 0 var(--primary);
+}
+
+.editor-field
+  :is([data-slot="input"], [data-slot="textarea"])[aria-invalid="true"],
+.login-form-wrap [data-slot="input"][aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.admin-dialog {
+  border-color: var(--app-line);
+  box-shadow: 0 18px 60px rgb(7 22 45 / 22%);
+}
+
+.permission-selection-count[data-selected="true"] {
+  color: var(--accent-foreground);
+}
+
+.entity-status,
+.permission-selection-count,
+.permission-capability-entry,
+.editor-section-heading p {
+  font-size: 12px;
+}
+
+/* Shared check-in editors are lazy-loaded and their nested dialogs are
+   portalled. Use the host tokens in all three surfaces on desktop. */
+:root body :is(.cr-editor, .cr-dialog, .cr-inline-preview) {
+  --primary: inherit;
+  --primary-foreground: inherit;
+  --ring: inherit;
+  --muted: inherit;
+  --muted-foreground: inherit;
+  --border: inherit;
+  --input: inherit;
+  --cr-page: var(--app-bg);
+  --cr-muted: var(--app-subtle);
+  --cr-link: var(--primary);
+}
+
+:root .cr-card {
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: var(--app-panel-radius);
+}
+
+:root .cr-top {
+  border-bottom: 1px solid var(--border);
+}
+
+:root .cr-bottom {
+  border-top: 1px solid var(--border);
+}
+
+:root
+  :is(.cr-editor, .cr-dialog, .cr-inline-preview)
+  :is(
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    .cr-btn,
+    .cr-primary,
+    .ct-mode
+  ) {
+  border-radius: var(--radius);
+}
+
+:root .ct-mode:has([aria-checked="true"]) {
+  background: var(--accent);
+}
+
+:root :is(.cr-editor, .cr-dialog) .cr-primary:enabled:hover {
+  background: var(--app-primary-hover);
+  filter: none;
+}
+
+/* Registered workspaces retain their status and permission colors. */
+:root .ai-button:not(.is-ghost),
+:root .ai-send,
+:root .ai-filter button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+:root .ai-composer textarea:focus-visible,
+:root .orchestration-node.is-selected {
+  outline-color: var(--ring);
+}
+
+:root .orchestration-canvas .orchestration-edge.is-selected {
+  stroke: var(--primary);
+}
+
+:root .ai-history tr.is-selected td,
+:root .ai-task-list li.is-active,
+:root .ai-task-views button[aria-pressed="true"],
+:root .orchestration-items button.is-active,
+:root .orchestration-fit[aria-pressed="true"],
+:root .oa-story-modules .oa-folder[aria-current="true"],
+:root .oa-modules .oa-flow-link[aria-current="true"],
+:root .oa-step-row[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--app-selected-line);
+  color: var(--accent-foreground);
+}
+
+:root .oa-step-row[aria-selected="true"] {
+  box-shadow: inset 2px 0 var(--primary);
+}
+
+/* These legacy project widgets use app-green for links, selection and
+   graph strokes. Scope the mapping to the interaction surfaces, never to
+   status badges, grant/deny indicators or the global success token. */
+:is(.rqg, .requirement-graph, .req-tabs, .lib-nav, .lib-list),
+.architecture-table tr[aria-selected="true"],
+.architecture-links button,
+.req-split > [role="separator"],
+:is(.lib-description, .req-editor) [data-slot="collapsible-trigger"] {
+  --app-green: var(--primary);
+}
+
+/* Public technical pages and the Runtime component catalogue. */
+.app-shell {
+  color-scheme: inherit;
+  background: var(--app-bg);
+  color: var(--foreground);
+}
+
+.app-shell :is(.sidebar, .topbar, .health-strip, [data-slot="card"]) {
+  border-color: var(--border);
+  background: var(--app-panel);
+}
+
+.app-shell .brand-mark {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.app-shell
+  :is(
+    .topbar,
+    .brand small,
+    .sidebar-note,
+    .eyebrow,
+    .page-intro > p,
+    .health-strip p,
+    [data-slot="card-description"],
+    .format-list dt,
+    .example-count,
+    .infrastructure th,
+    .prose,
+    footer
+  ),
+.app-shell > .sidebar > nav a {
+  color: var(--muted-foreground);
+}
+
+.app-shell > .sidebar > nav a.active,
+.app-shell .card-icon,
+:root .sc-sidebar nav a[aria-current] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.app-shell a:focus-visible {
+  outline-color: var(--ring);
+}
+
+:root .sc-content {
+  background: var(--app-bg);
+}
+
+:root .sc-sidebar nav a,
+:root .sc-toolbar [data-slot="button"],
+:root .sc-table-scroll :is(th, td) {
+  font-size: 13px;
+}
+
+:root .sc-table-scroll td {
+  height: auto;
+  padding-block: 8px;
+}

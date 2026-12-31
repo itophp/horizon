@@ -19,7 +19,7 @@
 
 | 系统 | 可执行约束 |
 |---|---|
-| Design System | 引用 styles/index.css、styles/admin.css 的语义色和半径；Geist 及系统中文回退。背景/面板/浮层三层，文字 foreground/muted-foreground，错误 destructive；不引入每页色板。间距采用 4/8/12/16/20/24/32px；普通面板不叠阴影，浮层才使用现有 shadow。字号正文 14、辅助 12、分组 16、页面面包屑 12px 为默认目标，现有公共组件数值优先；同层同字重，不用全部加粗制造层次。 |
+| Design System | 遵循[管理后台主题](design-system.md#管理后台)，使用 styles/desktop.css 与 shadcn/ui 的语义色和半径。主操作使用 primary，选中背景使用 accent，错误使用 destructive。Geist 及系统中文回退。区分背景、面板、浮层，文字使用 foreground 和 muted-foreground，避免单页色板。间距采用 4/8/12/16/20/24/32px，普通面板不叠阴影。字号正文 14、紧凑表格 13、辅助 12、分组 16、页面面包屑 12px 为默认目标，现有公共组件数值优先。同层同字重。 |
 | Layout System | 页面根布局使用系统 12／24 列栅格，主要区域用 `columnSpan` 声明占用列数。页头、工具栏等在所属区域内按内容宽度排布。复用 console 壳、PageHeading 和内部滚动，不重复导航。列表随可用宽度，正文阅读区约 65–80 字符；编辑表单按字段组收窄。面包屑→查询→结果→分页顺序。 |
 | Component System | 使用本地 Base UI/shadcn API；Input/Select/Checkbox/Dialog/Button 保留语义与焦点行为。Card 只分组独立内容，不包每个字段。Tab 仅切换同级视图；普通数据比较使用 Table，不套卡片网格。复杂区域以注册可信组件扩展，保持业务无关的引擎。 |
 | Page Pattern | 列表：识别字段优先，查询组与命令分开，行命令菜单，分页绑定 URL；详情：摘要、状态、动作、分组字段/子对象标签；短表单 Dialog，长编辑独立页；仪表盘只有真实授权聚合才放 KPI，图表必须服务比较/趋势任务；工作台按待办优先级组织，连续处理才用主从布局。具体准入见 page-templates。 |

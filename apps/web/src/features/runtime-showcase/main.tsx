@@ -55,6 +55,7 @@ import { WorkViews } from "./work-views";
 import { InteractionLab } from "./interaction-lab";
 import "@/styles/index.css";
 import "@/styles/admin.css";
+import "@/styles/desktop.css";
 import "./showcase.css";
 import "./page-patterns.css";
 import "./erp.css";
